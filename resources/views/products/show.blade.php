@@ -1,0 +1,432 @@
+@extends('layouts.app')
+
+@push('structured_data')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'Product',
+    'name' => $product->title,
+    'description' => $product->seo_description,
+    'image' => $product->allImageUrls(),
+    'brand' => ['@type' => 'Brand', 'name' => $product->displayCompanyName()],
+    'offers' => [
+        '@type' => 'Offer',
+        'priceCurrency' => 'INR',
+        'price' => (float) ($product->price ?? 0),
+        'availability' => $product->inStock() ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        'url' => route('products.show', $product),
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endpush
+
+@section('content')
+@php
+    $images = $product->allImageUrls();
+    $unitPrice = (float) ($product->price ?? 0);
+    $oldPrice = (float) ($product->old_price ?? 0);
+    $discount = $product->discountPercent();
+    $inStock = $product->inStock();
+    $deliveryDays = (int) ($product->delivery_days ?? 4);
+    $deliveryDate = now()->addDays($deliveryDays)->format('D, d M');
+    $qty = $defaultQty ?? 1;
+    $availableSizes = is_array($product->sizes) ? array_values(array_filter($product->sizes)) : [];
+    $defaultSize = $availableSizes[0] ?? '';
+    $angleLabels = ['Front', 'Back', 'Right', 'Left'];
+@endphp
+<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+    {{-- Breadcrumbs --}}
+    <nav class="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+        <a href="{{ route('home') }}" class="hover:text-sky-600">Home</a>
+        <span>/</span>
+        <a href="{{ route('category.show', $product->category) }}" class="hover:text-sky-600">{{ $product->category?->name }}</a>
+        <span>/</span>
+        <a href="{{ route('catalog.index', ['category' => $product->category?->slug, 'subcategory' => $product->subcategory?->slug]) }}" class="hover:text-sky-600">{{ $product->subcategory?->name }}</a>
+        <span>/</span>
+        <span class="text-slate-800 font-semibold truncate max-w-xs">{{ $product->title }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+        {{-- Left Column: Up to 4 Seller Images + Add to Cart & Buy Buttons right below --}}
+        <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+                <div class="relative aspect-square rounded-xl overflow-hidden bg-gray-50">
+                    <img id="main-product-image" src="{{ $images[0] }}" alt="{{ $product->title }}" class="w-full h-full object-cover">
+                    @if(!$inStock)
+                        <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold">Out of Stock</span>
+                    @elseif($discount > 0)
+                        <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">{{ $discount }}% OFF</span>
+                    @endif
+                    <button type="button" onclick="toggleWishlist('{{ $product->slug }}', this)" class="absolute top-3 right-3 w-10 h-10 rounded-full border shadow flex items-center justify-center {{ $isWishlisted ? 'text-rose-600 border-rose-300 bg-rose-50' : 'text-slate-500 border-gray-200 bg-white hover:text-rose-600' }}">
+                        <i class="{{ $isWishlisted ? 'fa-solid' : 'fa-regular' }} fa-heart text-lg"></i>
+                    </button>
+                </div>
+
+                {{-- Thumbnails for up to 4 angle images (Front, Back, Right, Left) --}}
+                @if(count($images) > 1)
+                    <div class="grid grid-cols-4 gap-2 mt-3">
+                        @foreach($images as $idx => $imgUrl)
+                            <button type="button" onclick="selectProductImage('{{ $imgUrl }}', this)"
+                                    class="product-thumb-btn relative aspect-square rounded-xl overflow-hidden border-2 {{ $idx === 0 ? 'border-[#0B1F4D]' : 'border-gray-200' }} hover:border-sky-500 transition">
+                                <img src="{{ $imgUrl }}" alt="{{ $angleLabels[$idx] ?? 'View ' . ($idx + 1) }} view" class="w-full h-full object-cover">
+                                <span class="absolute inset-x-0 bottom-0 bg-black/55 text-white text-[9px] font-bold py-0.5 text-center">
+                                    {{ $angleLabels[$idx] ?? 'View ' . ($idx + 1) }}
+                                </span>
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            {{-- Size Selector + Quantity + Add to Cart & Buy Now --}}
+            @if($inStock)
+                <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">
+                    @if(!empty($availableSizes))
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700">Select Size</span>
+                                <span id="detail-size-label" class="text-xs font-extrabold text-sky-600 uppercase">{{ $defaultSize }}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach($availableSizes as $sz)
+                                    <button type="button"
+                                            onclick="selectProductSize('{{ $sz }}', this)"
+                                            class="product-size-pill px-3.5 py-1.5 rounded-xl border-2 text-xs font-extrabold uppercase transition {{ $sz === $defaultSize ? 'border-[#0B1F4D] bg-[#0B1F4D] text-white' : 'border-gray-300 bg-white text-[#0B1F4D] hover:border-sky-500' }}">
+                                        {{ $sz }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">Select Quantity</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="updateDetailQty(-1)" class="w-8 h-8 rounded-lg border border-gray-300 font-bold text-[#0B1F4D] hover:bg-sky-500 hover:text-white">-</button>
+                            <span id="detail-qty-display" class="w-8 text-center font-extrabold text-sm">{{ $qty }}</span>
+                            <button type="button" onclick="updateDetailQty(1)" class="w-8 h-8 rounded-lg border border-gray-300 font-bold text-[#0B1F4D] hover:bg-sky-500 hover:text-white">+</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <form action="{{ route('cart.add', $product) }}" method="POST" onsubmit="addToCartFromCard(this, event)">
+                            @csrf
+                            <input type="hidden" name="quantity" id="detail-cart-qty" value="{{ $qty }}">
+                            <input type="hidden" name="selected_size" id="detail-cart-size" value="{{ $defaultSize }}">
+                            <button type="submit" class="w-full py-3.5 px-4 rounded-xl border-2 border-[#0B1F4D] text-[#0B1F4D] hover:bg-sky-500 hover:border-sky-500 hover:text-white font-extrabold text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-cart-plus"></i> Add to Cart
+                            </button>
+                        </form>
+
+                        <a id="detail-buy-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}"
+                           data-base-href="{{ route('buy.show', $product) }}"
+                           class="w-full py-3.5 px-4 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-bolt"></i> Buy Now
+                        </a>
+                    </div>
+                </div>
+            @else
+                <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-center text-rose-700 font-bold text-sm">
+                    Currently Out of Stock
+                </div>
+            @endif
+        </div>
+
+        {{-- Right Column: Details, Price/Discount, Meesho Rating, Trust Badges, Highlights, Sold By, Delivery --}}
+        <div class="lg:col-span-7 space-y-5">
+            <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-600">{{ $product->displayCompanyName() }}</span>
+                    <h1 class="text-xl sm:text-3xl font-extrabold text-slate-900 mt-1 leading-tight">{{ $product->title }}</h1>
+                </div>
+
+                {{-- Price + Strikethrough Old Price + Discount --}}
+                <div class="flex flex-wrap items-baseline gap-3 pb-3 border-b border-gray-100">
+                    <span id="detail-price-display" class="text-3xl font-extrabold text-[#0B1F4D]">&#8377;{{ number_format($unitPrice * $qty, 0) }}</span>
+                    @if($oldPrice > $unitPrice)
+                        <span id="detail-old-price-display" class="text-lg text-slate-400 line-through">&#8377;{{ number_format($oldPrice * $qty, 0) }}</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">{{ $discount }}% off</span>
+                    @endif
+                </div>
+
+                {{-- Meesho-Style Rating & Reviews Badge --}}
+                @if($product->show_reviews)
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600 text-white text-sm font-extrabold">
+                            {{ number_format((float) $product->rating_avg, 1) }} <i class="fa-solid fa-star text-xs"></i>
+                        </span>
+                        <span class="text-xs sm:text-sm text-slate-600 font-semibold">
+                            {{ $product->reviews_count > 0 ? $product->reviews_count . ' Ratings & Reviews' : 'Verified Product Rating' }}
+                        </span>
+                    </div>
+                @endif
+
+                {{-- Three Meesho-style Trust Badges: Original Brand, Authorized/Verified Seller & Easy Returns --}}
+                <div class="grid grid-cols-3 gap-2.5 pt-1">
+                    <div class="flex items-center gap-2 p-3 rounded-xl bg-sky-50 border border-sky-200">
+                        <div class="w-8 h-8 rounded-full bg-[#0B1F4D] text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-certificate text-xs"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-extrabold text-[#0B1F4D] block leading-tight">Original Brand</span>
+                            <span class="text-[10px] text-slate-600 hidden sm:block">100% Genuine</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 p-3 rounded-xl bg-sky-50 border border-sky-200">
+                        <div class="w-8 h-8 rounded-full bg-sky-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-user-check text-xs"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-extrabold text-[#0B1F4D] block leading-tight">Verified Seller</span>
+                            <span class="text-[10px] text-slate-600 hidden sm:block">Authorized</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 p-3 rounded-xl bg-sky-50 border border-sky-200">
+                        <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-rotate-left text-xs"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-extrabold text-[#0B1F4D] block leading-tight">Easy Returns</span>
+                            <span class="text-[10px] text-slate-600 hidden sm:block">7-Day Support</span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Expected Delivery Date / Days + Optional Address Link --}}
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-truck-fast text-[#0B1F4D] text-lg"></i>
+                        <div>
+                            <span class="font-bold text-slate-900">Order delivered in {{ $deliveryDays }} days</span>
+                            <span class="text-slate-600 block text-xs">Expected delivery by <strong>{{ $deliveryDate }}</strong></span>
+                        </div>
+                    </div>
+                    <a id="detail-address-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}"
+                       data-base-href="{{ route('buy.show', $product) }}"
+                       class="text-xs font-bold text-sky-600 hover:underline shrink-0">
+                        Enter Delivery Address &rarr;
+                    </a>
+                </div>
+
+                {{-- Clothes & Product Specifications Provided by Seller --}}
+                @if($product->material || $product->color || $product->sleeve_pattern || $product->fit_shape || !empty($availableSizes))
+                    <div class="p-3.5 rounded-xl bg-white border border-gray-200 space-y-2">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D]">Product Specifications</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                            @if(!empty($availableSizes))
+                                <div class="p-2 rounded-lg bg-gray-50">
+                                    <span class="text-slate-500 block text-[11px]">Available Sizes</span>
+                                    <strong class="text-slate-900 uppercase">{{ implode(', ', $availableSizes) }}</strong>
+                                </div>
+                            @endif
+                            @if($product->material)
+                                <div class="p-2 rounded-lg bg-gray-50">
+                                    <span class="text-slate-500 block text-[11px]">Fabric / Material</span>
+                                    <strong class="text-slate-900">{{ $product->material }}</strong>
+                                </div>
+                            @endif
+                            @if($product->color)
+                                <div class="p-2 rounded-lg bg-gray-50">
+                                    <span class="text-slate-500 block text-[11px]">Color</span>
+                                    <strong class="text-slate-900">{{ $product->color }}</strong>
+                                </div>
+                            @endif
+                            @if($product->sleeve_pattern)
+                                <div class="p-2 rounded-lg bg-gray-50">
+                                    <span class="text-slate-500 block text-[11px]">Sleeve / Pattern</span>
+                                    <strong class="text-slate-900">{{ $product->sleeve_pattern }}</strong>
+                                </div>
+                            @endif
+                            @if($product->fit_shape)
+                                <div class="p-2 rounded-lg bg-gray-50">
+                                    <span class="text-slate-500 block text-[11px]">Fit / Shape</span>
+                                    <strong class="text-slate-900">{{ $product->fit_shape }}</strong>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Sold By Company & Owner Name --}}
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-white border border-gray-200 text-xs sm:text-sm">
+                    <div>
+                        <span class="text-slate-500 text-xs block">Sold By (Owner: {{ $product->seller_contact_name ?: ($product->user?->name ?: $product->displayCompanyName()) }})</span>
+                        <strong class="text-[#0B1F4D] text-sm sm:text-base">{{ $product->displayCompanyName() }}</strong>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                        <i class="fa-solid fa-shield-check mr-1"></i>Verified Seller
+                    </span>
+                </div>
+            </div>
+
+            {{-- Product Highlights (All Seller Details) --}}
+            @if($product->highlights)
+                <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-2.5">
+                    <h2 class="text-base font-extrabold text-[#0B1F4D]">Product Highlights</h2>
+                    <ul class="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+                        @foreach(preg_split('/\r\n|\r|\n/', trim($product->highlights)) as $line)
+                            @if(trim($line) !== '')
+                                <li>{{ trim($line) }}</li>
+                            @endif
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            {{-- Full Product Description --}}
+            <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-2">
+                <h2 class="text-base font-extrabold text-[#0B1F4D]">Product Description</h2>
+                <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ $product->public_summary }}</p>
+            </div>
+
+            {{-- Customer Reviews (Seller Controlled) --}}
+            @if($product->show_reviews || $canModerateReviews)
+                <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-extrabold text-[#0B1F4D]">Ratings &amp; Customer Reviews</h2>
+                        @if($canModerateReviews)
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {{ $product->show_reviews ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
+                                {{ $product->show_reviews ? 'Reviews Visible to Buyers' : 'Reviews Hidden by Seller' }}
+                            </span>
+                        @endif
+                    </div>
+
+                    @forelse($reviews as $rev)
+                        <div class="p-3.5 rounded-xl border border-gray-100 bg-gray-50 text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">{{ $rev->rating }} <i class="fa-solid fa-star text-[9px]"></i></span>
+                                    <strong class="text-slate-900">{{ $rev->reviewer_name }}</strong>
+                                </div>
+                                @if($canModerateReviews)
+                                    <form action="{{ route('reviews.toggle', $rev) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="text-[11px] font-bold {{ $rev->is_visible ? 'text-rose-600' : 'text-emerald-600' }} hover:underline">
+                                            {{ $rev->is_visible ? 'Hide Review' : 'Show Review' }}
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                            <p class="text-slate-700">{{ $rev->comment }}</p>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-500">No written reviews yet. Be the first to review this product!</p>
+                    @endforelse
+
+                    @auth
+                        <form action="{{ route('reviews.store', $product) }}" method="POST" class="pt-3 border-t border-gray-100 space-y-3">
+                            @csrf
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                <select name="rating" class="px-3 py-2 text-xs rounded-xl border border-gray-300 font-bold">
+                                    <option value="5">5 ★ Excellent</option>
+                                    <option value="4">4 ★ Very Good</option>
+                                    <option value="3">3 ★ Good</option>
+                                    <option value="2">2 ★ Fair</option>
+                                    <option value="1">1 ★ Poor</option>
+                                </select>
+                                <input type="text" name="comment" required placeholder="Write your review..." class="sm:col-span-3 px-3 py-2 text-xs rounded-xl border border-gray-300">
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white text-xs font-bold transition">Submit Review</button>
+                        </form>
+                    @endauth
+                </div>
+            @endif
+        </div>
+    </div>
+
+    {{-- Similar Products --}}
+    @if($relatedProducts->isNotEmpty())
+        <section>
+            <h2 class="text-lg sm:text-xl font-extrabold text-[#0B1F4D] mb-4">Similar Products</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                @foreach($relatedProducts as $rel)
+                    @include('partials.product-card', ['product' => $rel, 'wishlistIds' => $wishlistIds])
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    {{-- More From This Company --}}
+    @if($companyProducts->isNotEmpty())
+        <section>
+            <h2 class="text-lg sm:text-xl font-extrabold text-[#0B1F4D] mb-4">More from {{ $product->displayCompanyName() }}</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                @foreach($companyProducts as $cp)
+                    @include('partials.product-card', ['product' => $cp, 'wishlistIds' => $wishlistIds])
+                @endforeach
+            </div>
+        </section>
+    @endif
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    const detailUnitPrice = {{ $unitPrice }};
+    const detailOldPrice = {{ $oldPrice }};
+    let detailSelectedSize = @json($defaultSize);
+    let detailSelectedQty = {{ $qty }};
+
+    function selectProductImage(url, btn) {
+        const mainImg = document.getElementById('main-product-image');
+        if (mainImg) mainImg.src = url;
+        document.querySelectorAll('.product-thumb-btn').forEach(function (el) {
+            el.classList.remove('border-[#0B1F4D]');
+            el.classList.add('border-gray-200');
+        });
+        if (btn) {
+            btn.classList.remove('border-gray-200');
+            btn.classList.add('border-[#0B1F4D]');
+        }
+    }
+
+    function syncDetailLinks() {
+        const buyLink = document.getElementById('detail-buy-link');
+        const addressLink = document.getElementById('detail-address-link');
+        const query = '?qty=' + detailSelectedQty + (detailSelectedSize ? '&size=' + encodeURIComponent(detailSelectedSize) : '');
+        if (buyLink) buyLink.setAttribute('href', buyLink.getAttribute('data-base-href') + query);
+        if (addressLink) addressLink.setAttribute('href', addressLink.getAttribute('data-base-href') + query);
+    }
+
+    function selectProductSize(size, btn) {
+        detailSelectedSize = size;
+        const sizeLabel = document.getElementById('detail-size-label');
+        const sizeInput = document.getElementById('detail-cart-size');
+        if (sizeLabel) sizeLabel.textContent = size;
+        if (sizeInput) sizeInput.value = size;
+
+        document.querySelectorAll('.product-size-pill').forEach(function (el) {
+            el.classList.remove('border-[#0B1F4D]', 'bg-[#0B1F4D]', 'text-white');
+            el.classList.add('border-gray-300', 'bg-white', 'text-[#0B1F4D]');
+        });
+        if (btn) {
+            btn.classList.remove('border-gray-300', 'bg-white', 'text-[#0B1F4D]');
+            btn.classList.add('border-[#0B1F4D]', 'bg-[#0B1F4D]', 'text-white');
+        }
+        syncDetailLinks();
+    }
+
+    function updateDetailQty(delta) {
+        const disp = document.getElementById('detail-qty-display');
+        const cartInput = document.getElementById('detail-cart-qty');
+        const priceEl = document.getElementById('detail-price-display');
+        const oldPriceEl = document.getElementById('detail-old-price-display');
+
+        let qty = parseInt(disp.textContent || '1', 10) + delta;
+        if (qty < 1) qty = 1;
+        if (qty > 99) qty = 99;
+        detailSelectedQty = qty;
+
+        disp.textContent = qty;
+        if (cartInput) cartInput.value = qty;
+        syncDetailLinks();
+
+        if (priceEl && detailUnitPrice > 0) {
+            priceEl.textContent = '₹' + Math.round(detailUnitPrice * qty).toLocaleString('en-IN');
+        }
+        if (oldPriceEl && detailOldPrice > 0) {
+            oldPriceEl.textContent = '₹' + Math.round(detailOldPrice * qty).toLocaleString('en-IN');
+        }
+    }
+</script>
+@endpush
