@@ -31,7 +31,7 @@ class BuyController extends Controller
             : ($availableSizes[0] ?? $requestedSize);
 
         $seo = [
-            'title' => "Checkout - {$product->title} | VardanStore",
+            'title' => "Checkout - {$product->title} | VardanShop",
             'description' => "Enter delivery address and complete order for {$product->title}.",
             'robots' => 'noindex,nofollow',
         ];
@@ -104,7 +104,7 @@ class BuyController extends Controller
                 'discount_amount' => $discountAmount,
                 'payment_method' => $data['payment_method'],
                 'payment_status' => 'pending',
-                'order_status' => 'confirmed',
+                'order_status' => 'pending',
             ]);
 
             $lockedProduct->decrementStock((int) $data['quantity']);
@@ -131,7 +131,7 @@ class BuyController extends Controller
             abort(403, 'Unauthorized to cancel this order.');
         }
 
-        if (in_array($order->order_status, ['completed', 'cancelled'], true)) {
+        if (in_array($order->order_status, ['delivered', 'completed', 'cancelled'], true)) {
             return back()->with('error', 'This order cannot be cancelled.');
         }
 
@@ -162,6 +162,51 @@ class BuyController extends Controller
         return back()->with('success', "Order {$order->order_number} has been cancelled and seller has been notified.");
     }
 
+    public function sellerOrderPreview(Request $request, Order $order): View
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && $order->product?->user_id !== $user->id) {
+            abort(403, 'Unauthorized access to seller order preview.');
+        }
+
+        $order->load(['product.category', 'product.subcategory', 'product.user', 'user', 'payments']);
+
+        $seo = [
+            'title' => "Seller Order Preview {$order->order_number} | VardanShop",
+            'robots' => 'noindex,nofollow',
+        ];
+
+        return view('orders.seller-preview', compact('order', 'seo'));
+    }
+
+    public function updateOrderStatus(Request $request, Order $order): RedirectResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && $order->product?->user_id !== $user->id) {
+            abort(403, 'Unauthorized to update this order status.');
+        }
+
+        if ($order->order_status === 'cancelled') {
+            return back()->with('error', 'Cancelled orders cannot be updated.');
+        }
+
+        $data = $request->validate([
+            'order_status' => ['required', 'in:pending,confirmed,dispatched,delivered'],
+        ]);
+
+        $updates = ['order_status' => $data['order_status']];
+        if ($data['order_status'] === 'delivered') {
+            $updates['delivered_at'] = $order->delivered_at ?? now();
+            if ($order->payment_method === 'cod') {
+                $updates['payment_status'] = 'paid';
+            }
+        }
+
+        $order->update($updates);
+
+        return back()->with('success', "Order {$order->order_number} status updated to {$order->fresh()->statusLabel()}.");
+    }
+
     public function receipt(Request $request, Order $order): View
     {
         $user = $request->user();
@@ -172,10 +217,10 @@ class BuyController extends Controller
             abort(403, 'Unauthorized access to order receipt.');
         }
 
-        $order->load(['product.category', 'product.subcategory']);
+        $order->load(['product.category', 'product.subcategory', 'product.user', 'payments']);
 
         $seo = [
-            'title' => "Order Receipt {$order->order_number} | VardanStore",
+            'title' => ($order->isDelivered() ? "Tax Invoice {$order->order_number}" : "Track Order {$order->order_number}") . ' | VardanShop',
             'robots' => 'noindex,nofollow',
         ];
 

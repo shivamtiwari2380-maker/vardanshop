@@ -56,11 +56,11 @@ class Subcategory extends Model
     public function getSeoTitleAttribute(): string
     {
         $catName = $this->category?->name ?? 'Catalog';
-        return $this->meta_title ?: "{$this->name} ({$catName}) - VardanStore";
+        return $this->meta_title ?: "{$this->name} ({$catName}) - VardanShop";
     }
 
     public function getSeoDescriptionAttribute(): string
     {
-        return $this->meta_description ?: ($this->description ?: "Shop {$this->name} on VardanStore with verified sellers, fast delivery, and secure Razorpay checkout.");
+        return $this->meta_description ?: ($this->description ?: "Shop {$this->name} on VardanShop with verified sellers, fast delivery, and secure Razorpay checkout.");
     }
 }

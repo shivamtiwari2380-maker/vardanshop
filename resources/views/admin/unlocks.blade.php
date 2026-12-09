@@ -28,7 +28,7 @@
                             <span class="text-slate-500">{{ $u->buyer_email }} &bull; {{ $u->buyer_city }}</span><br>
                             <span class="text-slate-600 italic">"{{ Str::limit($u->buyer_requirement, 60) }}"</span>
                         </td>
-                        <td class="px-4 py-3 font-semibold text-indigo-700">{{ Str::limit($u->product?->title, 40) }}</td>
+                        <td class="px-4 py-3 font-semibold text-pink-700">{{ Str::limit($u->product?->title, 40) }}</td>
                         <td class="px-4 py-3">
                             <strong>&#8377;{{ number_format((float) $u->amount, 2) }}</strong>
                             <span class="block text-slate-500 uppercase">{{ $u->gateway }} ({{ $u->payment_method ?: '-' }})</span>

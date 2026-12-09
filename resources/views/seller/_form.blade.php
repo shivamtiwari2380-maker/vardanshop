@@ -10,7 +10,7 @@
     @if(isset($wholesalers) && $wholesalers->isNotEmpty())
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Assign Seller / Company</label>
-            <select name="wholesaler_user_id" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">
+            <select name="wholesaler_user_id" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
                 @foreach($wholesalers as $w)
                     <option value="{{ $w->id }}" @selected(old('wholesaler_user_id', $product->user_id ?? auth()->id()) == $w->id)>
                         {{ $w->name }} ({{ $w->role === 'seller' ? 'Seller' : 'Admin' }}){{ $w->company_name ? ' - ' . $w->company_name : '' }}
@@ -23,7 +23,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
-            <select id="category_select" name="category_id" required onchange="syncSubcategories()" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">
+            <select id="category_select" name="category_id" required onchange="syncSubcategories()" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
                 <option value="">Select Category</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id ?? '') == $cat->id)>{{ $cat->name }}</option>
@@ -32,7 +32,7 @@
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Subcategory *</label>
-            <select id="subcategory_select" name="subcategory_id" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">
+            <select id="subcategory_select" name="subcategory_id" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
                 <option value="">Select Subcategory</option>
             </select>
         </div>
@@ -41,35 +41,35 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="sm:col-span-2">
             <label class="block text-xs font-bold text-slate-700 mb-1">Product Title *</label>
-            <input type="text" name="title" value="{{ old('title', $product->title ?? '') }}" required placeholder="e.g. Men's Pure Cotton Casual Shirt" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">
+            <input type="text" name="title" value="{{ old('title', $product->title ?? '') }}" required placeholder="e.g. Men's Pure Cotton Casual Shirt" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Company / Brand Name *</label>
-            <input type="text" name="company_name" value="{{ old('company_name', $product->company_name ?? auth()->user()->company_name ?? auth()->user()->name) }}" required placeholder="e.g. Vardan Apparels" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">
+            <input type="text" name="company_name" value="{{ old('company_name', $product->company_name ?? auth()->user()->company_name ?? auth()->user()->name) }}" required placeholder="e.g. Vardan Apparels" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
         </div>
     </div>
 
     {{-- 4 Separate Directional Product Images: Front, Back, Right, Left --}}
-    <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3">
+    <div class="bg-pink-50/70 border border-pink-200 rounded-2xl p-4 space-y-3">
         <div>
-            <h3 class="text-xs font-extrabold text-[#0B1F4D]">Upload 4 Product Images (Front, Back, Right, Left)</h3>
+            <h3 class="text-xs font-extrabold text-[#7A003C]">Upload 4 Product Images (Front, Back, Right, Left)</h3>
             <p class="text-[11px] text-slate-600">Select 4 separate photos for each angle (JPG, PNG, WEBP max 3MB each).</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div class="bg-white p-3 rounded-xl border border-gray-200 space-y-2">
-                <label class="font-bold text-[#0B1F4D] block">1. Front Image</label>
+                <label class="font-bold text-[#7A003C] block">1. Front Image</label>
                 <input type="file" name="image_front" accept="image/jpeg,image/png,image/webp" class="w-full text-[11px]">
             </div>
             <div class="bg-white p-3 rounded-xl border border-gray-200 space-y-2">
-                <label class="font-bold text-[#0B1F4D] block">2. Back Image</label>
+                <label class="font-bold text-[#7A003C] block">2. Back Image</label>
                 <input type="file" name="image_back" accept="image/jpeg,image/png,image/webp" class="w-full text-[11px]">
             </div>
             <div class="bg-white p-3 rounded-xl border border-gray-200 space-y-2">
-                <label class="font-bold text-[#0B1F4D] block">3. Right Side Image</label>
+                <label class="font-bold text-[#7A003C] block">3. Right Side Image</label>
                 <input type="file" name="image_right" accept="image/jpeg,image/png,image/webp" class="w-full text-[11px]">
             </div>
             <div class="bg-white p-3 rounded-xl border border-gray-200 space-y-2">
-                <label class="font-bold text-[#0B1F4D] block">4. Left Side Image</label>
+                <label class="font-bold text-[#7A003C] block">4. Left Side Image</label>
                 <input type="file" name="image_left" accept="image/jpeg,image/png,image/webp" class="w-full text-[11px]">
             </div>
         </div>
@@ -88,7 +88,7 @@
     {{-- Clothes Sizes & Specifications --}}
     <div class="bg-white border border-gray-200 rounded-2xl p-4 space-y-4">
         <div>
-            <h3 class="text-xs font-extrabold text-[#0B1F4D]">Clothes / Product Specifications (Sizes, Material, Color, Sleeve/Pattern, Fit)</h3>
+            <h3 class="text-xs font-extrabold text-[#7A003C]">Clothes / Product Specifications (Sizes, Material, Color, Sleeve/Pattern, Fit)</h3>
             <p class="text-[11px] text-slate-500">Tick available sizes for buyers (e.g. S, M, L, XL, XXL) and fill fabric/pattern details.</p>
         </div>
 
@@ -96,8 +96,8 @@
             <label class="block text-xs font-bold text-slate-700 mb-1.5">Available Sizes (Select all in stock)</label>
             <div class="flex flex-wrap gap-2">
                 @foreach(['S', 'M', 'L', 'XL', 'XXL'] as $sz)
-                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-gray-50 cursor-pointer text-xs font-bold text-[#0B1F4D]">
-                        <input type="checkbox" name="sizes[]" value="{{ $sz }}" @checked(in_array($sz, $selectedSizes, true)) class="rounded text-[#0B1F4D]">
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-gray-50 cursor-pointer text-xs font-bold text-[#7A003C]">
+                        <input type="checkbox" name="sizes[]" value="{{ $sz }}" @checked(in_array($sz, $selectedSizes, true)) class="rounded text-[#7A003C]">
                         {{ $sz }}
                     </label>
                 @endforeach
@@ -124,8 +124,8 @@
         </div>
     </div>
 
-    {{-- Pricing, Discount, Stock (hidden from buyer), Delivery Days --}}
-    <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 bg-gray-50 border border-gray-200 rounded-2xl p-4">
+    {{-- Pricing, Discount, Stock (hidden from buyer), Delivery Days & Return Policy --}}
+    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 bg-gray-50 border border-gray-200 rounded-2xl p-4">
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Selling Price (&#8377;) *</label>
             <input type="number" step="0.01" name="price" required value="{{ old('price', $product->price ?? '') }}" placeholder="499" class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 bg-white">
@@ -143,6 +143,17 @@
             <input type="number" name="delivery_days" min="1" max="30" required value="{{ old('delivery_days', $product->delivery_days ?? 4) }}" class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 bg-white">
         </div>
         <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Return Policy *</label>
+            @php $retDays = (int) old('return_days', $product->return_days ?? 7); @endphp
+            <select name="return_days" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 bg-white font-semibold text-[#7A003C]">
+                <option value="0" @selected($retDays === 0)>Not Returnable</option>
+                <option value="4" @selected($retDays === 4)>4 Days Return (Min)</option>
+                <option value="5" @selected($retDays === 5)>5 Days Return</option>
+                <option value="6" @selected($retDays === 6)>6 Days Return</option>
+                <option value="7" @selected($retDays === 7)>7 Days Return (Max)</option>
+            </select>
+        </div>
+        <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Status *</label>
             <select name="availability_status" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 bg-white">
                 <option value="available" @selected(old('availability_status', $product->availability_status ?? 'available') === 'available')>In Stock</option>
@@ -156,18 +167,18 @@
 
     <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Product Description *</label>
-        <textarea name="public_summary" rows="3" required placeholder="Full product description (fabric, specs, warranty, size details)..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">{{ old('public_summary', $product->public_summary ?? '') }}</textarea>
+        <textarea name="public_summary" rows="3" required placeholder="Full product description (fabric, specs, warranty, size details)..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">{{ old('public_summary', $product->public_summary ?? '') }}</textarea>
     </div>
 
     <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Product Highlights (One point per line)</label>
-        <textarea name="highlights" rows="3" placeholder="100% Pure Cotton&#10;Machine Washable&#10;7-Day Easy Replacement" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-sky-500">{{ old('highlights', $product->highlights ?? '') }}</textarea>
+        <textarea name="highlights" rows="3" placeholder="100% Pure Cotton&#10;Machine Washable&#10;7-Day Easy Replacement" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">{{ old('highlights', $product->highlights ?? '') }}</textarea>
     </div>
 
     {{-- Seller Rating & Review Control --}}
     <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
         <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-            <input type="checkbox" name="show_reviews" value="1" @checked(old('show_reviews', $product->show_reviews ?? true)) class="rounded text-[#0B1F4D]">
+            <input type="checkbox" name="show_reviews" value="1" @checked(old('show_reviews', $product->show_reviews ?? true)) class="rounded text-[#7A003C]">
             Show Ratings &amp; Reviews on Product
         </label>
         <div>

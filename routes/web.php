@@ -30,6 +30,15 @@ Route::post('/cart/add/{product:slug}', [CartController::class, 'add'])->name('c
 Route::patch('/cart/update/{cartItem}', [CartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/remove/{cartItem}', [CartController::class, 'remove'])->name('cart.remove');
 
+// Combined Cart Checkout ("Place Order" for all saved cart items together)
+Route::middleware('auth')->group(function () {
+    Route::get('/cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
+    Route::post('/cart/checkout', [CartController::class, 'placeOrder'])
+        ->middleware('throttle:15,1')
+        ->name('cart.placeOrder');
+    Route::get('/cart/orders/success', [CartController::class, 'checkoutSuccess'])->name('cart.checkout.success');
+});
+
 // Wishlist (Guests + Logged-in Users)
 Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
 Route::post('/wishlist/toggle/{product:slug}', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
@@ -57,6 +66,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:15,1')
         ->name('buy.store');
     Route::post('/orders/{order:order_number}/cancel', [BuyController::class, 'cancel'])->name('orders.cancel');
+    Route::get('/seller/orders/{order:order_number}', [BuyController::class, 'sellerOrderPreview'])->name('seller.orders.preview');
+    Route::post('/seller/orders/{order:order_number}/status', [BuyController::class, 'updateOrderStatus'])->name('seller.orders.status');
 });
 Route::get('/orders/{order:order_number}', [BuyController::class, 'receipt'])->name('orders.receipt');
 
@@ -143,6 +154,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
 // Razorpay Payment Flow (Auth + CSRF)
 Route::middleware(['auth'])->group(function () {
+    Route::post('/payment/create-cart-order', [PaymentController::class, 'createCartOrder'])
+        ->middleware('throttle:20,1')
+        ->name('payment.createCartOrder');
     Route::post('/payment/create-order/{product:slug}', [PaymentController::class, 'createOrder'])
         ->middleware('throttle:20,1')
         ->name('payment.createOrder');

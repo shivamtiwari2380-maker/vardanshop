@@ -7,13 +7,13 @@
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">My Saved Wishlist</h1>
             <p class="text-sm text-slate-600 mt-1">Products and properties you saved to check availability or unlock later.</p>
         </div>
-        <a href="{{ route('catalog.index') }}" class="text-sm font-semibold text-indigo-600 hover:underline">Browse More &rarr;</a>
+        <a href="{{ route('catalog.index') }}" class="text-sm font-semibold text-pink-600 hover:underline">Browse More &rarr;</a>
     </div>
 
     @if($products->isEmpty())
         <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
             <p class="text-slate-600 font-medium">Your wishlist is currently empty.</p>
-            <a href="{{ route('catalog.index') }}" class="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Explore Products</a>
+            <a href="{{ route('catalog.index') }}" class="inline-block px-5 py-2.5 rounded-xl bg-pink-600 text-white text-sm font-bold">Explore Products</a>
         </div>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

@@ -13,6 +13,7 @@ class ProductReview extends Model
         'reviewer_name',
         'rating',
         'comment',
+        'image',
         'is_visible',
     ];
 
@@ -22,6 +23,20 @@ class ProductReview extends Model
             'rating' => 'integer',
             'is_visible' => 'boolean',
         ];
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (!$this->image) {
+            return null;
+        }
+        if (str_starts_with($this->image, 'http://') || str_starts_with($this->image, 'https://')) {
+            return $this->image;
+        }
+        if (str_starts_with($this->image, 'images/')) {
+            return asset($this->image);
+        }
+        return route('media.show', ['path' => ltrim($this->image, '/')]);
     }
 
     public function product(): BelongsTo

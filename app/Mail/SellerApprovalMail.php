@@ -21,8 +21,8 @@ class SellerApprovalMail extends Mailable
     public function envelope(): Envelope
     {
         $subject = $this->status === 'approved'
-            ? 'Congratulations! Your VardanStore Seller Account is Approved'
-            : 'VardanStore Seller Application Update';
+            ? 'Congratulations! Your VardanShop Seller Account is Approved'
+            : 'VardanShop Seller Application Update';
 
         return new Envelope(subject: $subject);
     }

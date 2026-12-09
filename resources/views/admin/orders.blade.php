@@ -38,11 +38,11 @@
                                     <option value="paid" @selected($o->payment_status === 'paid')>Paid</option>
                                 </select>
                                 <select name="order_status" class="px-2 py-1 rounded-lg border border-slate-300">
-                                    @foreach(['pending', 'confirmed', 'dispatched', 'completed', 'cancelled'] as $st)
+                                    @foreach(['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] as $st)
                                         <option value="{{ $st }}" @selected($o->order_status === $st)>{{ ucfirst($st) }}</option>
                                     @endforeach
                                 </select>
-                                <button type="submit" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold">Save</button>
+                                <button type="submit" class="px-3 py-1 rounded-lg bg-pink-600 text-white font-bold">Save</button>
                             </form>
                         </td>
                     </tr>

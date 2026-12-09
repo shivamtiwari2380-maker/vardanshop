@@ -3,7 +3,7 @@
 @section('admin_content')
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <div class="lg:col-span-4 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm h-fit">
-        <h2 class="font-bold text-[#0B1F4D] mb-4">Add New Subcategory</h2>
+        <h2 class="font-bold text-[#7A003C] mb-4">Add New Subcategory</h2>
         <form action="{{ route('admin.subcategories.store') }}" method="POST" enctype="multipart/form-data" class="space-y-3 text-xs">
             @csrf
             <div>
@@ -33,13 +33,13 @@
                 </label>
             </div>
             <input type="text" name="meta_keywords" placeholder="SEO Keywords" class="w-full px-3 py-2 rounded-xl border border-gray-300">
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white font-bold text-sm transition">Add Subcategory</button>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white font-bold text-sm transition">Add Subcategory</button>
         </form>
     </div>
 
     <div class="lg:col-span-8 space-y-3">
         <div class="flex items-center justify-between">
-            <h2 class="font-bold text-[#0B1F4D]">Subcategories ({{ $subcategories->count() }})</h2>
+            <h2 class="font-bold text-[#7A003C]">Subcategories ({{ $subcategories->count() }})</h2>
             <form method="GET" class="flex gap-2 text-xs">
                 <select name="category_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-lg border border-gray-300">
                     <option value="">All Categories</option>
@@ -75,7 +75,7 @@
                         <label class="inline-flex items-center gap-1">
                             <input type="checkbox" name="is_active" value="1" @checked($sub->is_active)> Active
                         </label>
-                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-sky-500 text-white font-bold">Save</button>
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#7A003C] hover:bg-pink-500 text-white font-bold">Save</button>
                     </div>
                 </form>
                 <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500">

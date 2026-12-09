@@ -34,6 +34,7 @@ class Product extends Model
         'stock_quantity',
         'min_order_quantity',
         'delivery_days',
+        'return_days',
         'city',
         'state',
         'seller_contact_name',
@@ -80,6 +81,7 @@ class Product extends Model
             'reviews_count' => 'integer',
             'stock_quantity' => 'integer',
             'delivery_days' => 'integer',
+            'return_days' => 'integer',
             'views_count' => 'integer',
         ];
     }
@@ -136,7 +138,7 @@ class Product extends Model
 
     public function displayCompanyName(): string
     {
-        return $this->company_name ?: ($this->user?->company_name ?: ($this->user?->name ?: 'VardanStore Partner'));
+        return $this->company_name ?: ($this->user?->company_name ?: ($this->user?->name ?: 'VardanShop Partner'));
     }
 
     public function discountPercent(): int
@@ -147,6 +149,20 @@ class Product extends Model
             return (int) round((($old - $price) / $old) * 100);
         }
         return 0;
+    }
+
+    public function isReturnable(): bool
+    {
+        return (int) ($this->return_days ?? 7) > 0;
+    }
+
+    public function returnPolicyLabel(): string
+    {
+        $days = (int) ($this->return_days ?? 7);
+        if ($days <= 0) {
+            return 'Not Returnable';
+        }
+        return "{$days}-Day Return";
     }
 
     public function inStock(): bool
@@ -267,7 +283,7 @@ class Product extends Model
 
     public function getSeoTitleAttribute(): string
     {
-        return $this->meta_title ?: "{$this->title} - {$this->category?->name} | VardanStore";
+        return $this->meta_title ?: "{$this->title} - {$this->category?->name} | VardanShop";
     }
 
     public function getSeoDescriptionAttribute(): string

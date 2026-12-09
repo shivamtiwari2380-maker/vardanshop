@@ -21,16 +21,16 @@
 
     {{-- Filters Bar --}}
     <form action="{{ route('catalog.index') }}" method="GET" class="bg-white rounded-2xl border border-slate-200 p-4 mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 shadow-sm">
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="Keyword, brand, fabric, or city..." class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-sky-500 outline-none">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="Keyword, brand, fabric, or city..." class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-pink-500 outline-none">
 
-        <select name="category" onchange="this.form.submit()" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 outline-none">
+        <select name="category" onchange="this.form.submit()" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-pink-500 outline-none">
             <option value="">All Categories</option>
             @foreach($categories as $cat)
                 <option value="{{ $cat->slug }}" @selected(request('category') === $cat->slug)>{{ $cat->name }}</option>
             @endforeach
         </select>
 
-        <select name="subcategory" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 outline-none">
+        <select name="subcategory" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-pink-500 outline-none">
             <option value="">All Subcategories</option>
             @foreach($categories as $cat)
                 @if(!$activeCategory || $activeCategory->id === $cat->id)
@@ -41,7 +41,7 @@
             @endforeach
         </select>
 
-        <select name="sort" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 outline-none">
+        <select name="sort" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-pink-500 outline-none">
             <option value="">Sort: Featured</option>
             <option value="popular" @selected(request('sort') === 'popular')>Most Viewed</option>
             <option value="price_asc" @selected(request('sort') === 'price_asc')>Price: Low to High</option>
@@ -54,7 +54,7 @@
         </label>
 
         <div class="flex gap-2">
-            <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white text-sm font-bold transition">Filter</button>
+            <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white text-sm font-bold transition">Filter</button>
             <a href="{{ route('catalog.index') }}" class="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm">Reset</a>
         </div>
     </form>
@@ -68,13 +68,13 @@
                     No exact matching listings found.
                 @endif
             </p>
-            <p class="text-xs text-slate-500 mt-1">Check out similar &amp; recommended products available on VardanStore below!</p>
-            <a href="{{ route('catalog.index') }}" class="inline-block mt-3 text-sm font-semibold text-sky-600 hover:underline">Clear all filters</a>
+            <p class="text-xs text-slate-500 mt-1">Check out similar &amp; recommended products available on VardanShop below!</p>
+            <a href="{{ route('catalog.index') }}" class="inline-block mt-3 text-sm font-semibold text-pink-600 hover:underline">Clear all filters</a>
         </div>
 
         @if(isset($similarProducts) && $similarProducts->isNotEmpty())
             <div class="mb-4">
-                <h2 class="text-lg sm:text-xl font-extrabold text-[#0B1F4D]">Similar &amp; Recommended Products</h2>
+                <h2 class="text-lg sm:text-xl font-extrabold text-[#7A003C]">Similar &amp; Recommended Products</h2>
                 <p class="text-xs text-slate-500">Top matching alternatives you might like</p>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">

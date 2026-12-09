@@ -6,7 +6,7 @@
     <div class="flex items-center justify-center gap-3 text-xs font-bold mb-8">
         <span class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">&#10003; 1. Info Submitted</span>
         <span class="text-slate-400">&rarr;</span>
-        <span class="px-3 py-1.5 rounded-full bg-indigo-600 text-white">2. Payment Gateway</span>
+        <span class="px-3 py-1.5 rounded-full bg-pink-600 text-white">2. Payment Gateway</span>
         <span class="text-slate-400">&rarr;</span>
         <span class="px-3 py-1.5 rounded-full bg-slate-200 text-slate-600">3. Info Unlocked</span>
     </div>
@@ -40,7 +40,7 @@
             @if($unlock->gateway === 'razorpay' && $razorpayKey)
                 <div class="text-center space-y-4 py-4">
                     <p class="text-sm text-slate-600">Click below to pay &#8377;{{ number_format((float) $unlock->amount, 2) }} securely via Razorpay (UPI, Cards, NetBanking).</p>
-                    <button id="rzp-button" type="button" class="px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow">
+                    <button id="rzp-button" type="button" class="px-8 py-3.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-sm shadow">
                         Pay &#8377;{{ number_format((float) $unlock->amount, 0) }} with Razorpay
                     </button>
                     <form id="rzp-verify-form" action="{{ route('payments.verify', $unlock->transaction_ref) }}" method="POST" class="hidden">
@@ -61,22 +61,22 @@
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/60 cursor-pointer">
-                                <input type="radio" name="payment_method" value="upi" checked class="text-indigo-600">
+                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-pink-600 bg-pink-50/60 cursor-pointer">
+                                <input type="radio" name="payment_method" value="upi" checked class="text-pink-600">
                                 <div>
                                     <span class="font-bold text-sm text-slate-900 block">UPI / QR</span>
                                     <span class="text-[11px] text-slate-500">GPay, PhonePe, Paytm</span>
                                 </div>
                             </label>
-                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer">
-                                <input type="radio" name="payment_method" value="card" class="text-indigo-600">
+                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-200 hover:border-pink-400 cursor-pointer">
+                                <input type="radio" name="payment_method" value="card" class="text-pink-600">
                                 <div>
                                     <span class="font-bold text-sm text-slate-900 block">Debit / Credit Card</span>
                                     <span class="text-[11px] text-slate-500">Visa, Mastercard, RuPay</span>
                                 </div>
                             </label>
-                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer">
-                                <input type="radio" name="payment_method" value="netbanking" class="text-indigo-600">
+                            <label class="flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-200 hover:border-pink-400 cursor-pointer">
+                                <input type="radio" name="payment_method" value="netbanking" class="text-pink-600">
                                 <div>
                                     <span class="font-bold text-sm text-slate-900 block">NetBanking</span>
                                     <span class="text-[11px] text-slate-500">SBI, HDFC, ICICI, Axis</span>
@@ -87,7 +87,7 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">UPI ID (Optional in Demo Mode)</label>
-                        <input type="text" name="upi_id" value="buyer@okicici" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-indigo-500 outline-none">
+                        <input type="text" name="upi_id" value="buyer@okicici" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-pink-500 outline-none">
                     </div>
 
                     <button type="submit" class="w-full py-4 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-md transition">

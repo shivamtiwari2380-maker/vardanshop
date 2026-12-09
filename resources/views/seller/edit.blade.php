@@ -11,7 +11,7 @@
             @include('seller._form', ['product' => $product])
             <div class="flex justify-end gap-3 pt-2">
                 <a href="{{ route('seller.dashboard') }}" class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 text-sm font-bold">Cancel</a>
-                <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-sm">Save Changes</button>
+                <button type="submit" class="px-6 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-extrabold shadow-sm">Save Changes</button>
             </div>
         </form>
     </div>

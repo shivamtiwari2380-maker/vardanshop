@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
@@ -9,6 +10,7 @@ use App\Models\SiteSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -176,6 +178,170 @@ extends Controller
     }
 
     /**
+     * Create Orders for ALL items in the user's cart together + ONE combined Razorpay Order.
+     */
+    public function createCartOrder(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'buyer_name' => ['required', 'string', 'max:150'],
+            'buyer_phone' => ['required', 'string', 'min:8', 'max:25'],
+            'buyer_email' => ['nullable', 'email', 'max:150'],
+            'house_no' => ['required', 'string', 'max:150'],
+            'road_area' => ['required', 'string', 'max:200'],
+            'pincode' => ['required', 'string', 'min:4', 'max:15'],
+            'subdistrict' => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'address_type' => ['nullable', 'in:home,work,office'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $razorpayKey = $this->razorpayKey();
+        $razorpaySecret = $this->razorpaySecret();
+        if ($razorpayKey === '' || $razorpaySecret === '') {
+            return response()->json([
+                'message' => 'Razorpay Test API keys are not configured. Set RAZORPAY_KEY and RAZORPAY_SECRET in .env.',
+            ], 500);
+        }
+
+        $user = $request->user();
+        $fullAddress = trim("{$data['house_no']}, {$data['road_area']}, {$data['subdistrict']}, {$data['district']} - {$data['pincode']}");
+        $addrType = $data['address_type'] ?? ($user->address_type ?: 'home');
+        $cartNotes = trim(($data['notes'] ?? '') . ' [CART_CHECKOUT]');
+
+        $result = DB::transaction(function () use ($user, $data, $fullAddress, $addrType, $cartNotes, $razorpayKey, $razorpaySecret) {
+            $cartItems = CartItem::where('user_id', $user->id)->with('product')->get();
+            if ($cartItems->isEmpty()) {
+                return ['error' => 'Your shopping cart is empty.', 'status' => 422];
+            }
+
+            $createdOrders = [];
+            $combinedTotal = 0;
+
+            foreach ($cartItems as $item) {
+                $lockedProduct = Product::whereKey($item->product_id)->lockForUpdate()->first();
+                if (!$lockedProduct || $lockedProduct->status !== 'approved' || !$lockedProduct->inStock()) {
+                    return ['error' => ($lockedProduct?->title ?? 'Product') . ' is currently out of stock.', 'status' => 422];
+                }
+                if ($lockedProduct->stock_quantity !== null && $lockedProduct->stock_quantity < $item->quantity) {
+                    return ['error' => "Requested quantity for {$lockedProduct->title} exceeds stock.", 'status' => 422];
+                }
+
+                $unitPrice = (float) ($lockedProduct->price ?? 0);
+                $oldUnitPrice = (float) ($lockedProduct->old_price && $lockedProduct->old_price > $unitPrice ? $lockedProduct->old_price : $unitPrice);
+                $itemTotal = round($unitPrice * $item->quantity, 2);
+                $itemDiscount = round(($oldUnitPrice - $unitPrice) * $item->quantity, 2);
+                $combinedTotal += $itemTotal;
+
+                $createdOrders[] = Order::create([
+                    'order_number' => 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6)),
+                    'product_id' => $lockedProduct->id,
+                    'user_id' => $user->id,
+                    'buyer_name' => $data['buyer_name'],
+                    'buyer_phone' => $data['buyer_phone'],
+                    'buyer_email' => $data['buyer_email'] ?? $user->email,
+                    'shipping_address' => $fullAddress,
+                    'house_no' => $data['house_no'],
+                    'road_area' => $data['road_area'],
+                    'pincode' => $data['pincode'],
+                    'subdistrict' => $data['subdistrict'],
+                    'district' => $data['district'],
+                    'city' => $data['district'],
+                    'address_type' => $addrType,
+                    'selected_size' => $item->selected_size,
+                    'notes' => $cartNotes,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $unitPrice,
+                    'total_amount' => $itemTotal,
+                    'discount_amount' => $itemDiscount,
+                    'payment_method' => 'razorpay',
+                    'payment_status' => 'pending',
+                    'order_status' => 'pending',
+                ]);
+            }
+
+            $combinedTotal = round($combinedTotal, 2);
+            if ($combinedTotal < 1) {
+                return ['error' => 'Online Razorpay payment requires a payable amount of at least ₹1.00.', 'status' => 422];
+            }
+
+            $amountPaise = (int) round($combinedTotal * 100);
+            $primaryOrder = $createdOrders[0];
+
+            $rzpResponse = Http::withBasicAuth($razorpayKey, $razorpaySecret)
+                ->timeout(15)
+                ->post('https://api.razorpay.com/v1/orders', [
+                    'amount' => $amountPaise,
+                    'currency' => 'INR',
+                    'receipt' => 'CART-' . $primaryOrder->order_number,
+                    'payment_capture' => 1,
+                    'notes' => [
+                        'order_id' => (string) $primaryOrder->id,
+                        'order_count' => (string) count($createdOrders),
+                        'user_id' => (string) $user->id,
+                    ],
+                ]);
+
+            if (!$rzpResponse->successful() || !$rzpResponse->json('id')) {
+                Log::error('Razorpay cart order creation failed', [
+                    'status' => $rzpResponse->status(),
+                    'body' => $rzpResponse->body(),
+                ]);
+                throw new \RuntimeException('Unable to initialize Razorpay order. Please check your Razorpay Test keys.');
+            }
+
+            $razorpayOrderId = (string) $rzpResponse->json('id');
+
+            // Link every order in this cart checkout batch via gateway_payment_id until payment capture replaces it
+            Order::whereIn('id', collect($createdOrders)->pluck('id'))->update([
+                'gateway_payment_id' => $razorpayOrderId,
+            ]);
+
+            $payment = Payment::create([
+                'user_id' => $user->id,
+                'order_id' => $primaryOrder->id,
+                'razorpay_order_id' => $razorpayOrderId,
+                'razorpay_payment_id' => null,
+                'payment_method' => 'razorpay',
+                'amount' => $combinedTotal,
+                'status' => 'pending',
+            ]);
+
+            return [
+                'order' => $primaryOrder,
+                'count' => count($createdOrders),
+                'payment' => $payment,
+                'amount_paise' => $amountPaise,
+                'razorpay_order_id' => $razorpayOrderId,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
+
+        /** @var Order $order */
+        $order = $result['order'];
+        /** @var Payment $payment */
+        $payment = $result['payment'];
+
+        return response()->json([
+            'razorpay_key' => $razorpayKey,
+            'razorpay_order_id' => $result['razorpay_order_id'],
+            'amount' => $result['amount_paise'],
+            'currency' => 'INR',
+            'payment_id' => $payment->id,
+            'order_number' => $order->order_number,
+            'name' => SiteSetting::getValue('site_name', 'VardanShop'),
+            'description' => "Cart Order ({$result['count']} items)",
+            'prefill' => [
+                'name' => $order->buyer_name,
+                'email' => $order->buyer_email,
+                'contact' => $order->buyer_phone,
+            ],
+        ]);
+    }
+
+    /**
      * Verify Razorpay HMAC signature on the backend and update Payment + Order status.
      */
     public function verify(Request $request): RedirectResponse
@@ -213,7 +379,9 @@ extends Controller
                 $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'success') {
                     $locked->update(['status' => 'failed']);
-                    $locked->order?->update(['payment_status' => 'failed']);
+                    foreach ($this->resolveBatchOrders($locked, false) as $ord) {
+                        $ord->update(['payment_status' => 'failed']);
+                    }
                 }
             });
 
@@ -265,20 +433,12 @@ extends Controller
                 'status' => $finalStatus,
             ]);
 
-            if ($locked->order) {
-                $wasAlreadyPaid = $locked->order->payment_status === 'paid';
-                $locked->order->update([
-                    'payment_method' => $verifiedMethod,
-                    'payment_status' => $finalStatus === 'success' ? 'paid' : ($finalStatus === 'failed' ? 'failed' : 'pending'),
-                    'order_status' => $finalStatus === 'success' ? 'confirmed' : $locked->order->order_status,
-                    'gateway_payment_id' => $data['razorpay_payment_id'],
-                ]);
-
-                if ($finalStatus === 'success' && !$wasAlreadyPaid) {
-                    $locked->order->product?->decrementStock((int) $locked->order->quantity);
-                    BuyController::notifySeller($locked->order, 'placed');
-                }
-            }
+            $this->applyOutcomeToBatchOrders(
+                $locked,
+                $verifiedMethod,
+                $data['razorpay_payment_id'],
+                $finalStatus
+            );
         });
 
         return match ($finalStatus) {
@@ -335,7 +495,9 @@ extends Controller
                 'razorpay_payment_id' => $data['razorpay_payment_id'] ?? $locked->razorpay_payment_id,
                 'status' => 'failed',
             ]);
-            $locked->order?->update(['payment_status' => 'failed']);
+            foreach ($this->resolveBatchOrders($locked, false) as $ord) {
+                $ord->update(['payment_status' => 'failed']);
+            }
         });
 
         return redirect()->route('payment.failed', ['payment_id' => $payment->id]);
@@ -403,19 +565,12 @@ extends Controller
                     'status' => 'success',
                 ]);
 
-                if ($locked->order) {
-                    $wasAlreadyPaid = $locked->order->payment_status === 'paid';
-                    $locked->order->update([
-                        'payment_method' => $method ?: $locked->order->payment_method,
-                        'payment_status' => 'paid',
-                        'order_status' => 'confirmed',
-                        'gateway_payment_id' => $razorpayPaymentId ?: $locked->order->gateway_payment_id,
-                    ]);
-                    if (!$wasAlreadyPaid) {
-                        $locked->order->product?->decrementStock((int) $locked->order->quantity);
-                        BuyController::notifySeller($locked->order, 'placed');
-                    }
-                }
+                $this->applyOutcomeToBatchOrders(
+                    $locked,
+                    $method ?: ($locked->payment_method ?: 'razorpay'),
+                    $razorpayPaymentId ?: $locked->razorpay_payment_id,
+                    'success'
+                );
             } elseif ($event === 'payment.authorized' && $locked->status !== 'success') {
                 $locked->update([
                     'razorpay_payment_id' => $razorpayPaymentId ?: $locked->razorpay_payment_id,
@@ -429,7 +584,9 @@ extends Controller
                     'status' => 'failed',
                 ]);
 
-                $locked->order?->update(['payment_status' => 'failed']);
+                foreach ($this->resolveBatchOrders($locked, false) as $ord) {
+                    $ord->update(['payment_status' => 'failed']);
+                }
             }
         });
 
@@ -454,7 +611,9 @@ extends Controller
                 ->with('error', 'Payment record not found.');
         }
 
-        return view('payment.success', compact('payment'));
+        $orders = $this->resolveBatchOrders($payment, true);
+
+        return view('payment.success', compact('payment', 'orders'));
     }
 
     // Payment Pending
@@ -497,6 +656,52 @@ extends Controller
         }
 
         return view('payment.failed', compact('payment'));
+    }
+
+    private function resolveBatchOrders(Payment $payment, bool $byCapturedId = false): Collection
+    {
+        $lookupId = $byCapturedId ? $payment->razorpay_payment_id : $payment->razorpay_order_id;
+        if ($lookupId) {
+            $batch = Order::where('user_id', $payment->user_id)
+                ->where('gateway_payment_id', $lookupId)
+                ->with('product')
+                ->get();
+            if ($batch->isNotEmpty()) {
+                return $batch;
+            }
+        }
+
+        return $payment->order ? collect([$payment->order->loadMissing('product')]) : collect();
+    }
+
+    private function applyOutcomeToBatchOrders(Payment $locked, string $verifiedMethod, ?string $razorpayPaymentId, string $finalStatus): void
+    {
+        $orders = $this->resolveBatchOrders($locked, false);
+        $clearCartProductIds = [];
+
+        foreach ($orders as $ord) {
+            $wasAlreadyPaid = $ord->payment_status === 'paid';
+            $ord->update([
+                'payment_method' => $verifiedMethod,
+                'payment_status' => $finalStatus === 'success' ? 'paid' : ($finalStatus === 'failed' ? 'failed' : 'pending'),
+                'order_status' => $ord->order_status,
+                'gateway_payment_id' => $razorpayPaymentId ?: $ord->gateway_payment_id,
+            ]);
+
+            if ($finalStatus === 'success' && !$wasAlreadyPaid) {
+                $ord->product?->decrementStock((int) $ord->quantity);
+                BuyController::notifySeller($ord, 'placed');
+                if (str_contains((string) $ord->notes, '[CART_CHECKOUT]')) {
+                    $clearCartProductIds[] = $ord->product_id;
+                }
+            }
+        }
+
+        if ($finalStatus === 'success' && !empty($clearCartProductIds)) {
+            CartItem::where('user_id', $locked->user_id)
+                ->whereIn('product_id', $clearCartProductIds)
+                ->delete();
+        }
     }
 
     private function razorpayKey(): string

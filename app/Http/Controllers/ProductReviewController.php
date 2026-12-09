@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Support\PublicImageUploader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -18,7 +19,13 @@ class ProductReviewController extends Controller
         $data = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['required', 'string', 'min:3', 'max:1000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = PublicImageUploader::save($request->file('image'), 'reviews');
+        }
 
         ProductReview::create([
             'product_id' => $product->id,
@@ -26,6 +33,7 @@ class ProductReviewController extends Controller
             'reviewer_name' => $request->user()->name,
             'rating' => $data['rating'],
             'comment' => $data['comment'],
+            'image' => $imagePath,
             'is_visible' => true,
         ]);
 

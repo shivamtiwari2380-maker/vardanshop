@@ -8,10 +8,10 @@ use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Models\Subcategory;
 use App\Models\User;
+use App\Support\PublicImageUploader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -42,7 +42,7 @@ class SellerListingController extends Controller
         $activeTab = $request->query('tab', $user->isSeller() ? 'products' : 'profile');
 
         $seo = [
-            'title' => 'My Account | VardanStore',
+            'title' => 'My Account | VardanShop',
             'robots' => 'noindex,nofollow',
         ];
 
@@ -97,7 +97,7 @@ class SellerListingController extends Controller
             : collect();
 
         $seo = [
-            'title' => 'Add Product | VardanStore',
+            'title' => 'Add Product | VardanShop',
             'robots' => 'noindex,nofollow',
         ];
 
@@ -112,23 +112,21 @@ class SellerListingController extends Controller
             ->where('category_id', $data['category_id'])
             ->firstOrFail();
 
-        // Store 4 separate directional images (Front, Back, Right, Left) or fallback to images[]/image
+        // Store 4 separate directional images (Front, Back, Right, Left) directly in public/images/products/
         $storedPaths = [];
         $slotNames = ['image_front', 'image_back', 'image_right', 'image_left'];
         foreach ($slotNames as $slot) {
             if ($request->hasFile($slot)) {
-                $file = $request->file($slot);
-                $storedPaths[] = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+                $storedPaths[] = PublicImageUploader::save($request->file($slot), 'products');
             }
         }
 
         if (empty($storedPaths) && $request->hasFile('images')) {
             foreach (array_slice($request->file('images'), 0, 4) as $file) {
-                $storedPaths[] = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+                $storedPaths[] = PublicImageUploader::save($file, 'products');
             }
         } elseif (empty($storedPaths) && $request->hasFile('image')) {
-            $file = $request->file('image');
-            $storedPaths[] = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+            $storedPaths[] = PublicImageUploader::save($request->file('image'), 'products');
         }
 
         $mainImage = $storedPaths[0] ?? null;
@@ -172,19 +170,27 @@ class SellerListingController extends Controller
             'stock_quantity' => $stockQty,
             'min_order_quantity' => $data['min_order_quantity'] ?? '1 Unit',
             'delivery_days' => (int) ($data['delivery_days'] ?? 4),
+            'return_days' => isset($data['return_days']) ? (int) $data['return_days'] : 7,
             'city' => $data['city'] ?? ($ownerUser?->city ?: 'India'),
-            'state' => $data['state'] ?? 'India',
+            'state' => $data['state'] ?? ($ownerUser?->district ?: 'India'),
             'seller_contact_name' => $data['seller_contact_name'] ?? ($ownerUser?->name ?: 'Seller'),
             'seller_phone' => $data['seller_phone'] ?? ($ownerUser?->phone ?: ''),
             'seller_whatsapp' => $data['seller_whatsapp'] ?? null,
             'seller_email' => $data['seller_email'] ?? $ownerUser?->email,
-            'exact_address' => $data['exact_address'] ?? ($ownerUser?->address ?: 'Verified Seller Warehouse'),
+            'exact_address' => $data['exact_address'] ?? (
+                collect([
+                    $ownerUser?->address,
+                    $ownerUser?->city,
+                    $ownerUser?->district,
+                    $ownerUser?->pincode ? 'PIN ' . $ownerUser->pincode : null,
+                ])->filter()->implode(', ') ?: 'Verified Seller Warehouse'
+            ),
             'private_details' => $data['private_details'] ?? ($data['highlights'] ?? $data['public_summary']),
             'status' => $status,
             'show_reviews' => $request->boolean('show_reviews', true),
             'rating_avg' => (float) ($data['rating_avg'] ?? 4.3),
             'reviews_count' => (int) ($data['reviews_count'] ?? 0),
-            'meta_title' => ($data['meta_title'] ?? null) ?: "{$data['title']} | VardanStore",
+            'meta_title' => ($data['meta_title'] ?? null) ?: "{$data['title']} | VardanShop",
             'meta_description' => ($data['meta_description'] ?? null) ?: Str::limit($data['public_summary'], 155),
             'meta_keywords' => $data['meta_keywords'] ?? null,
         ]);
@@ -192,7 +198,7 @@ class SellerListingController extends Controller
         return redirect()
             ->route('seller.dashboard')
             ->with('success', $status === 'approved'
-                ? 'Product published on VardanStore!'
+                ? 'Product published on VardanShop!'
                 : 'Product submitted! It is sent to Admin for review and will go live after Admin approval.');
     }
 
@@ -211,7 +217,7 @@ class SellerListingController extends Controller
             : collect();
 
         $seo = [
-            'title' => "Edit Product: {$product->title} | VardanStore",
+            'title' => "Edit Product: {$product->title} | VardanShop",
             'robots' => 'noindex,nofollow',
         ];
 
@@ -231,22 +237,16 @@ class SellerListingController extends Controller
         $mainImage = $product->image;
         $gallery = is_array($product->gallery) ? array_values($product->gallery) : [];
 
-        // Handle individual 4-side image slots cleanly (Front, Back, Right, Left)
+        // Handle individual 4-side image slots cleanly (Front, Back, Right, Left) inside public/images/products/
         if ($request->hasFile('image_front')) {
-            if ($mainImage && str_starts_with($mainImage, 'products/')) {
-                Storage::disk('public')->delete($mainImage);
-            }
-            $file = $request->file('image_front');
-            $mainImage = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+            PublicImageUploader::deleteIfUploaded($mainImage, 'products');
+            $mainImage = PublicImageUploader::save($request->file('image_front'), 'products');
         }
 
         foreach (['image_back' => 0, 'image_right' => 1, 'image_left' => 2] as $slot => $idx) {
             if ($request->hasFile($slot)) {
-                if (!empty($gallery[$idx]) && str_starts_with($gallery[$idx], 'products/')) {
-                    Storage::disk('public')->delete($gallery[$idx]);
-                }
-                $file = $request->file($slot);
-                $gallery[$idx] = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+                PublicImageUploader::deleteIfUploaded($gallery[$idx] ?? null, 'products');
+                $gallery[$idx] = PublicImageUploader::save($request->file($slot), 'products');
             }
         }
 
@@ -254,7 +254,7 @@ class SellerListingController extends Controller
         if ($request->hasFile('images')) {
             $storedPaths = [];
             foreach (array_slice($request->file('images'), 0, 4) as $file) {
-                $storedPaths[] = $file->storeAs('products', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+                $storedPaths[] = PublicImageUploader::save($file, 'products');
             }
             $mainImage = $storedPaths[0] ?? $mainImage;
             $gallery = array_slice($storedPaths, 1, 3);
@@ -291,6 +291,7 @@ class SellerListingController extends Controller
             'availability_status' => $isAvailable ? $data['availability_status'] : 'out_of_stock',
             'stock_quantity' => $stockQty,
             'delivery_days' => (int) ($data['delivery_days'] ?? $product->delivery_days ?? 4),
+            'return_days' => isset($data['return_days']) ? (int) $data['return_days'] : ($product->return_days ?? 7),
             'city' => $data['city'] ?? $product->city,
             'state' => $data['state'] ?? $product->state,
             'seller_contact_name' => $data['seller_contact_name'] ?? $product->seller_contact_name,
@@ -314,9 +315,7 @@ class SellerListingController extends Controller
         Gate::authorize('delete', $product);
 
         foreach (array_merge([$product->image], is_array($product->gallery) ? $product->gallery : []) as $path) {
-            if ($path && str_starts_with($path, 'products/')) {
-                Storage::disk('public')->delete($path);
-            }
+            PublicImageUploader::deleteIfUploaded($path, 'products');
         }
 
         $product->delete();
@@ -355,6 +354,7 @@ class SellerListingController extends Controller
             'stock_quantity' => ['required', 'integer', 'min:0', 'max:10000000'],
             'min_order_quantity' => ['nullable', 'string', 'max:80'],
             'delivery_days' => ['required', 'integer', 'min:1', 'max:30'],
+            'return_days' => ['nullable', 'integer', 'in:0,4,5,6,7'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'seller_contact_name' => ['nullable', 'string', 'max:150'],

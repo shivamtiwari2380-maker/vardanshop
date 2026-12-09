@@ -22,16 +22,16 @@ class MarketplaceSeeder extends Seeder
 
         // Site Settings
         $settings = [
-            ['key' => 'site_name', 'value' => 'VardanStore', 'group' => 'general'],
+            ['key' => 'site_name', 'value' => 'VardanShop', 'group' => 'general'],
             ['key' => 'site_tagline', 'value' => 'Trusted Online Shopping for Fashion, Electronics & Wholesale', 'group' => 'general'],
             ['key' => 'default_unlock_price', 'value' => '100', 'group' => 'payment'],
             ['key' => 'payment_mode', 'value' => 'razorpay', 'group' => 'payment'],
             ['key' => 'razorpay_key', 'value' => '', 'group' => 'payment'],
             ['key' => 'razorpay_secret', 'value' => '', 'group' => 'payment'],
             ['key' => 'auto_approve_listings', 'value' => '0', 'group' => 'moderation'],
-            ['key' => 'default_meta_title', 'value' => 'VardanStore - Online Shopping for Fashion, Electronics & More', 'group' => 'seo'],
-            ['key' => 'default_meta_description', 'value' => 'Shop verified brands and authorized sellers on VardanStore with fast delivery and secure Razorpay payments.', 'group' => 'seo'],
-            ['key' => 'default_meta_keywords', 'value' => 'VardanStore, fashion, ethnic wear, western dress, electronics, online shopping', 'group' => 'seo'],
+            ['key' => 'default_meta_title', 'value' => 'VardanShop - Online Shopping for Fashion, Electronics & More', 'group' => 'seo'],
+            ['key' => 'default_meta_description', 'value' => 'Shop verified brands and authorized sellers on VardanShop with fast delivery and secure Razorpay payments.', 'group' => 'seo'],
+            ['key' => 'default_meta_keywords', 'value' => 'VardanShop, fashion, ethnic wear, western dress, electronics, online shopping', 'group' => 'seo'],
             ['key' => 'contact_email', 'value' => 'shivamtiwari6393662380@gmail.com', 'group' => 'general'],
             ['key' => 'contact_phone', 'value' => '+91-98765-43210', 'group' => 'general'],
         ];
@@ -227,9 +227,20 @@ class MarketplaceSeeder extends Seeder
             );
             $categoryMap[$catData['name']] = $category;
 
+            $staticSubImages = [
+                'garments-apparel-mens-shirts-formal-wear' => 'images/Premium Cotton Plaid Shirt Stack (1).png',
+                'garments-apparel-denim-jeans-casuals' => 'images/Three-Panel Denim Jeans Showcase (1).png',
+                'garments-apparel-kids-wear-wholesale' => 'images/Kids Wear_ Little Style, Big Smiles (1).png',
+                'electronics-appliances-smartphones-mobile-accessories' => 'images/Smartphones and Accessories Showcase (1).png',
+                'furniture-decor-led-lighting-chandeliers' => 'images/Brighten Your World_ LED Lighting & Chandeliers.png',
+                'furniture-decor-modular-kitchens-wardrobes' => 'images/Smart Spaces, Better Living.png',
+            ];
+
             foreach ($catData['subs'] as $sIdx => $subName) {
                 $subSlug = Str::slug($catData['name'] . '-' . $subName);
-                $subImg = $this->createSubcategorySvg($subSlug, $subName, $catData['badge_color']);
+                $subImg = isset($staticSubImages[$subSlug]) && File::exists(public_path($staticSubImages[$subSlug]))
+                    ? $staticSubImages[$subSlug]
+                    : $this->createSubcategorySvg($subSlug, $subName, $catData['badge_color']);
 
                 $sub = Subcategory::firstOrCreate(
                     ['slug' => $subSlug],
@@ -237,10 +248,10 @@ class MarketplaceSeeder extends Seeder
                         'category_id' => $category->id,
                         'name' => $subName,
                         'image' => $subImg,
-                        'description' => "Explore verified {$subName} products in {$catData['name']} on VardanStore.",
-                        'meta_title' => "{$subName} - {$catData['name']} | VardanStore",
+                        'description' => "Explore verified {$subName} products in {$catData['name']} on VardanShop.",
+                        'meta_title' => "{$subName} - {$catData['name']} | VardanShop",
                         'meta_description' => "Shop {$subName} with verified brand quality and fast delivery.",
-                        'meta_keywords' => "{$subName}, {$catData['name']}, VardanStore",
+                        'meta_keywords' => "{$subName}, {$catData['name']}, VardanShop",
                         'sort_order' => $sIdx + 1,
                         'is_active' => true,
                     ]
@@ -257,7 +268,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Commercial Shops & Showrooms',
                 'title' => 'Main Road Corner Commercial Shop (650 Sq.Ft) - Ready Possession',
                 'listing_type' => 'property',
-                'image' => 'images/seed/real-estate-shop.svg',
+                'image' => 'images/products/main-road-corner-commercial-shop-650-sqft-ready-possession.jpg',
                 'public_summary' => 'Prime ground-floor corner commercial showroom in high-footfall market area. Clear freehold registry, 18 ft front glass elevation, and dedicated parking.',
                 'price' => 4850000,
                 'price_unit' => 'Total Price',
@@ -281,7 +292,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Residential Flats & Apartments',
                 'title' => '3 BHK Luxury Builder Floor (1650 Sq.Ft) with Lift & Stilt Parking',
                 'listing_type' => 'property',
-                'image' => 'images/seed/real-estate-flat.svg',
+                'image' => 'images/products/3-bhk-luxury-builder-floor-1650-sqft-with-lift-stilt-parking.jpg',
                 'public_summary' => 'Brand new semi-furnished 3 BHK apartment in gated society near metro corridor. Modular kitchen, 3 balconies, power backup, and bank loan approved.',
                 'price' => 7200000,
                 'price_unit' => 'Total Price',
@@ -305,7 +316,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Warehouses & Godowns',
                 'title' => '12,000 Sq.Ft RCC Industrial Warehouse / Godown on NH-48',
                 'listing_type' => 'property',
-                'image' => 'images/seed/real-estate-warehouse.svg',
+                'image' => 'images/products/12000-sqft-rcc-industrial-warehouse-godown-on-nh-48.jpg',
                 'public_summary' => 'Heavy-duty Trimix flooring godown with 28 ft center height, 3 loading docks, 3-phase industrial electricity, and 40-ft container access.',
                 'price' => 240000,
                 'price_unit' => 'per month (Lease)',
@@ -329,7 +340,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Men\'s Shirts & Formal Wear',
                 'title' => '100% Pure Cotton Men’s Casual & Formal Shirts - Wholesale Factory Lot',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/garments-shirts.svg',
+                'image' => 'images/products/100-pure-cotton-mens-casual-formal-shirts-wholesale-factory-lot.jpg',
                 'public_summary' => 'Direct mill-grade 40s & 60s cotton twill and oxford shirts in M, L, XL, XXL size ratio. Branded stitching finish with custom tag option for wholesalers.',
                 'price' => 265,
                 'price_unit' => 'per piece (Wholesale)',
@@ -353,7 +364,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Women\'s Ethnic & Kurtis',
                 'title' => 'Jaipuri Rayon & Cotton Embroidery Kurti Set (3-Piece) Bulk Stock',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/garments-kurti.svg',
+                'image' => 'images/products/jaipuri-rayon-cotton-embroidery-kurti-set-3-piece-bulk-stock.jpg',
                 'public_summary' => 'Festival & boutique collection 3-piece kurti pant dupatta sets in S to 3XL. Color-fast handblock and sequence embroidery ready for immediate dispatch.',
                 'price' => 420,
                 'price_unit' => 'per set',
@@ -377,7 +388,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Denim Jeans & Casuals',
                 'title' => 'Stretchable Lycra Men’s Denim Jeans - Tank Road Factory Direct',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/garments-denim.svg',
+                'image' => 'images/products/stretchable-lycra-mens-denim-jeans-tank-road-factory-direct.jpg',
                 'public_summary' => '11.5 oz knitted & dobby stretchable denim jeans in 28-36 waist sizes. Enzyme wash, heavy YKK zip, and zero shrinkage guarantee.',
                 'price' => 385,
                 'price_unit' => 'per piece',
@@ -401,7 +412,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'LED TVs & Home Appliances',
                 'title' => '43-Inch Frameless 4K Smart Android LED TV - Dealer & Bulk Lot',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/electronics-tv.svg',
+                'image' => 'images/products/43-inch-frameless-4k-smart-android-led-tv-dealer-bulk-lot.jpg',
                 'public_summary' => 'A+ Grade IPS panel 4K UHD Smart LED TVs with dual-band Wi-Fi, 20W Dolby soundbar speakers, and 1-year replacement warranty.',
                 'price' => 11800,
                 'price_unit' => 'per unit (MOQ 5)',
@@ -425,7 +436,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Grains, Rice & Pulses',
                 'title' => '1121 Steam Basmati Rice (Extra Long Grain) - 25 Kg Export Bags',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/fmcg-rice.svg',
+                'image' => 'images/products/1121-steam-basmati-rice-extra-long-grain-25-kg-export-bags.jpg',
                 'public_summary' => 'Aged 18-month premium 1121 Steam Basmati Rice directly from Karnal rice mill. Sortex cleaned, zero broken guarantee, ready for domestic & export buyers.',
                 'price' => 76,
                 'price_unit' => 'per kg',
@@ -449,7 +460,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Packaging & Sealing Machines',
                 'title' => 'Automatic Pouch Packing & Nitrogen Flushing Machine (SS-304)',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/machinery-pack.svg',
+                'image' => 'images/products/automatic-pouch-packing-nitrogen-flushing-machine-ss-304.jpg',
                 'public_summary' => 'High-speed 40-60 pouches/min automatic FFS packaging machine for namkeen, spices, and dry fruits. Single-phase power compatible.',
                 'price' => 145000,
                 'price_unit' => 'per machine',
@@ -473,7 +484,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Office Chairs & Workstations',
                 'title' => 'Ergonomic Mesh High-Back Office Chairs - Corporate Bulk Stock',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/furniture-chair.svg',
+                'image' => 'images/products/ergonomic-mesh-high-back-office-chairs-corporate-bulk-stock.jpg',
                 'public_summary' => 'Breathable Korean mesh high-back chairs with lumbar support, Class-4 hydraulic gas lift, and heavy chrome base. Ready for office & dealer orders.',
                 'price' => 2850,
                 'price_unit' => 'per chair',
@@ -497,7 +508,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Electric Two-Wheelers',
                 'title' => 'Commercial Delivery Electric Scooter (110 Km Range, LFP Battery)',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/auto-ev.svg',
+                'image' => 'images/products/commercial-delivery-electric-scooter-110-km-range-lfp-battery.jpg',
                 'public_summary' => 'Heavy-duty cargo electric scooter built for last-mile delivery fleets. Detachable 60V 32Ah LFP battery, 180 kg payload capacity.',
                 'price' => 54000,
                 'price_unit' => 'per unit (Fleet Price)',
@@ -521,7 +532,7 @@ class MarketplaceSeeder extends Seeder
                 'sub' => 'Corrugated Boxes & Mailers',
                 'title' => '5-Ply Heavy Duty E-Commerce Corrugated Boxes - Custom Size Wholesale',
                 'listing_type' => 'wholesale',
-                'image' => 'images/seed/packaging-boxes.svg',
+                'image' => 'images/products/5-ply-heavy-duty-e-commerce-corrugated-boxes-custom-size-wholesale.jpg',
                 'public_summary' => 'High-burst-factor virgin kraft 5-ply corrugated shipping cartons in standard & custom sizes. Moisture-resistant glue and clean flexo printing.',
                 'price' => 24,
                 'price_unit' => 'per box',
@@ -560,7 +571,7 @@ class MarketplaceSeeder extends Seeder
                     'image' => $item['image'],
                     'gallery' => $item['gallery'] ?? [$item['image']],
                     'public_summary' => $item['public_summary'],
-                    'highlights' => $item['highlights'] ?? "Original Brand Quality\nAuthorized VardanStore Seller\n7-Day Easy Replacement",
+                    'highlights' => $item['highlights'] ?? "Original Brand Quality\nAuthorized VardanShop Seller\n7-Day Easy Replacement",
                     'price' => $item['price'],
                     'old_price' => $oldPrice,
                     'price_unit' => $item['price_unit'],
@@ -583,9 +594,9 @@ class MarketplaceSeeder extends Seeder
                     'show_reviews' => true,
                     'rating_avg' => 4.4,
                     'reviews_count' => 24,
-                    'meta_title' => "{$item['title']} | {$cat->name} | VardanStore",
+                    'meta_title' => "{$item['title']} | {$cat->name} | VardanShop",
                     'meta_description' => Str::limit($item['public_summary'], 155),
-                    'meta_keywords' => "{$cat->name}, {$sub->name}, {$item['city']}, VardanStore",
+                    'meta_keywords' => "{$cat->name}, {$sub->name}, {$item['city']}, VardanShop",
                 ]
             );
         }
@@ -614,13 +625,13 @@ class MarketplaceSeeder extends Seeder
         File::ensureDirectoryExists($bannerDir);
 
         $bannerDefs = [
-            1 => ['#0B1F4D', '#0284c7', 'Mega Fashion & Ethnic Sale', 'Up to 50% OFF on Kurtis, Shirts & Denim • VardanStore', 'catalog?category=garments-apparel'],
-            2 => ['#0f172a', '#0ea5e9', 'Smart Electronics & LED Deals', 'Verified Brands with Direct Seller Warranty', 'catalog?category=electronics-appliances'],
-            3 => ['#881337', '#e11d48', 'Fresh Festive Apparel Collection', 'S, M, L, XL, XXL Ready Stock • Fast 4-Day Delivery', 'catalog?category=garments-apparel'],
-            4 => ['#064e3b', '#10b981', 'Trusted Authorized Sellers', 'Original Brand Quality & Secure Razorpay Checkout', 'catalog'],
+            1 => ['#0B1F4D', '#0284c7', 'Mega Fashion & Ethnic Sale', 'Up to 50% OFF on Kurtis, Shirts & Denim • VardanShop', 'catalog?category=garments-apparel', 'images/Modern Blue Denim Fashion Banner (1).png'],
+            2 => ['#0f172a', '#0ea5e9', 'Winter Season', 'Verified Brands with Direct Seller Warranty', 'catalog?category=garments-apparel', 'images/Winter Apparel Showcase Against Snowy Blue Background (1).png'],
+            3 => ['#881337', '#e11d48', 'Modern Blue Shoes', 'S, M, L, XL, XXL Ready Stock • Fast 4-Day Delivery', 'catalog', 'images/Modern Blue Shoe Showcase (1).png'],
+            4 => ['#064e3b', '#10b981', 'Fresh Grocery', 'Original Brand Quality & Secure Razorpay Checkout', 'catalog?category=wholesale-fmcg', 'images/Fresh Grocery Bounty Display (1).png'],
         ];
 
-        foreach ($bannerDefs as $slot => [$c1, $c2, $heading, $sub, $urlPath]) {
+        foreach ($bannerDefs as $slot => [$c1, $c2, $heading, $sub, $urlPath, $staticFile]) {
             $rel = "images/seed/banners/banner-{$slot}.svg";
             $svg = <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360">
@@ -640,12 +651,13 @@ class MarketplaceSeeder extends Seeder
 </svg>
 SVG;
             File::put(public_path($rel), $svg);
+            $finalBannerImg = File::exists(public_path($staticFile)) ? $staticFile : $rel;
 
             if (!HomeBanner::where('slot', $slot)->exists()) {
                 HomeBanner::create([
                     'slot' => $slot,
                     'title' => $heading,
-                    'image' => $rel,
+                    'image' => $finalBannerImg,
                     'link_url' => url($urlPath),
                     'is_active' => true,
                 ]);
@@ -760,7 +772,7 @@ SVG;
   <text x="400" y="369" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">VERIFIED STOCK</text>
 </svg>
 SVG;
-            File::put($dir . DIRECTORY_SEPARATOR . $filename, $svg);
+        File::put($dir . DIRECTORY_SEPARATOR . $filename, $svg);
         }
     }
 }

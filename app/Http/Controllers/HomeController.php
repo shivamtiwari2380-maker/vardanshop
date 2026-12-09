@@ -79,9 +79,9 @@ class HomeController extends Controller
         $wishlistIds = WishlistManager::productIds($request);
 
         $seo = [
-            'title' => SiteSetting::getValue('default_meta_title', 'VardanStore - Online Shopping for Fashion, Electronics & More'),
-            'description' => SiteSetting::getValue('default_meta_description', 'Shop verified brands & authorized sellers on VardanStore with fast delivery and secure Razorpay checkout.'),
-            'keywords' => SiteSetting::getValue('default_meta_keywords', 'VardanStore, online shopping, fashion, electronics, ethnic wear, western dress'),
+            'title' => SiteSetting::getValue('default_meta_title', 'VardanShop - Online Shopping for Fashion, Electronics & More'),
+            'description' => SiteSetting::getValue('default_meta_description', 'Shop verified brands & authorized sellers on VardanShop with fast delivery and secure Razorpay checkout.'),
+            'keywords' => SiteSetting::getValue('default_meta_keywords', 'VardanShop, online shopping, fashion, electronics, ethnic wear, western dress'),
             'canonical' => route('home'),
             'type' => 'website',
         ];
@@ -209,8 +209,8 @@ class HomeController extends Controller
         $wishlistIds = WishlistManager::productIds($request);
 
         $seo = [
-            'title' => $activeSubcategory?->seo_title ?? $activeCategory?->seo_title ?? 'Shop Products | VardanStore',
-            'description' => $activeSubcategory?->seo_description ?? $activeCategory?->seo_description ?? 'Shop verified products across categories on VardanStore.',
+            'title' => $activeSubcategory?->seo_title ?? $activeCategory?->seo_title ?? 'Shop Products | VardanShop',
+            'description' => $activeSubcategory?->seo_description ?? $activeCategory?->seo_description ?? 'Shop verified products across categories on VardanShop.',
             'keywords' => $activeSubcategory?->meta_keywords ?? $activeCategory?->meta_keywords ?? SiteSetting::getValue('default_meta_keywords'),
             'canonical' => $request->fullUrl(),
         ];

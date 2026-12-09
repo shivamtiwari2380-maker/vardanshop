@@ -3,9 +3,9 @@
 @section('admin_content')
 <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
     <div class="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-bold text-[#0B1F4D]">Manage All Products</h2>
+        <h2 class="font-bold text-[#7A003C]">Manage All Products</h2>
         <div class="flex items-center gap-3">
-            <a href="{{ route('seller.listings.create') }}" class="px-3.5 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-sky-500 text-white text-xs font-bold transition">+ Add New Product</a>
+            <a href="{{ route('seller.listings.create') }}" class="px-3.5 py-1.5 rounded-lg bg-[#7A003C] hover:bg-pink-500 text-white text-xs font-bold transition">+ Add New Product</a>
             <form method="GET" class="flex gap-2 text-xs">
                 <select name="status" onchange="this.form.submit()" class="px-3 py-1.5 rounded-lg border border-gray-300">
                     <option value="">All Statuses</option>
@@ -37,7 +37,7 @@
                             <div class="flex items-center gap-2.5">
                                 <img src="{{ $product->imageUrl() }}" alt="" class="w-10 h-10 rounded-lg object-cover border border-gray-200 shrink-0">
                                 <div>
-                                    <a href="{{ route('products.show', $product) }}" class="font-bold text-slate-900 hover:text-sky-600">{{ Str::limit($product->title, 40) }}</a>
+                                    <a href="{{ route('products.show', $product) }}" class="font-bold text-slate-900 hover:text-pink-600">{{ Str::limit($product->title, 40) }}</a>
                                     <span class="block text-slate-500">{{ $product->category?->name }} &rsaquo; {{ $product->subcategory?->name }}</span>
                                 </div>
                             </div>
@@ -46,7 +46,7 @@
                             <strong>{{ $product->user?->name }}</strong>
                             <span class="block text-slate-500">{{ $product->displayCompanyName() }}</span>
                         </td>
-                        <td class="px-4 py-3 font-bold text-[#0B1F4D]">
+                        <td class="px-4 py-3 font-bold text-[#7A003C]">
                             &#8377;{{ number_format((float) $product->price, 0) }}
                             @if($product->old_price)
                                 <span class="block text-[11px] text-slate-400 line-through font-normal">&#8377;{{ number_format((float) $product->old_price, 0) }}</span>
@@ -69,7 +69,7 @@
                                 <label class="inline-flex items-center gap-1">
                                     <input type="checkbox" name="is_featured" value="1" @checked($product->is_featured)> Featured
                                 </label>
-                                <button type="submit" class="px-3 py-1 rounded-lg bg-[#0B1F4D] hover:bg-sky-500 text-white font-bold transition">Save</button>
+                                <button type="submit" class="px-3 py-1 rounded-lg bg-[#7A003C] hover:bg-pink-500 text-white font-bold transition">Save</button>
                                 <a href="{{ route('seller.listings.edit', $product) }}" class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-slate-700 font-bold">Full Edit</a>
                             </form>
                         </td>

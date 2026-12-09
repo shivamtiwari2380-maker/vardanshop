@@ -50,6 +50,18 @@
                 <span class="text-green-600 font-semibold">Paid</span>
             </div>
         </div>
+
+        @if(isset($orders) && $orders->count() > 1)
+            <div class="border-t mt-4 pt-3 text-left space-y-2">
+                <p class="text-xs font-bold uppercase text-gray-500">Items Purchased ({{ $orders->count() }})</p>
+                @foreach($orders as $ord)
+                    <div class="flex justify-between text-xs text-gray-700">
+                        <span class="truncate pr-2">{{ $ord->product?->title }} (&times;{{ $ord->quantity }})</span>
+                        <span class="font-semibold shrink-0">&#8377;{{ number_format((float) $ord->total_amount, 2) }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     <p class="text-gray-500 text-sm mb-6">

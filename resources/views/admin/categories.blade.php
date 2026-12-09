@@ -21,7 +21,7 @@
                     <input type="number" name="sort_order" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300">
                 </div>
                 <label class="flex items-center gap-2 mt-5 font-bold text-slate-700">
-                    <input type="checkbox" name="is_active" value="1" checked class="rounded text-indigo-600"> Active
+                    <input type="checkbox" name="is_active" value="1" checked class="rounded text-pink-600"> Active
                 </label>
             </div>
             <div>
@@ -32,7 +32,7 @@
                 <label class="font-bold text-slate-700 block mb-1">SEO Meta Keywords</label>
                 <input type="text" name="meta_keywords" class="w-full px-3 py-2 rounded-xl border border-slate-300">
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Add Category</button>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm">Add Category</button>
         </form>
     </div>
 
@@ -61,7 +61,7 @@
                             <label class="inline-flex items-center gap-1 font-semibold">
                                 <input type="checkbox" name="is_active" value="1" @checked($cat->is_active)> Active
                             </label>
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Save</button>
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-pink-600 text-white font-bold">Save</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">

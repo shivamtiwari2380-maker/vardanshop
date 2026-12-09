@@ -5,7 +5,7 @@
     {{-- 4 Separate Hero Banner Upload Slots --}}
     <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm">
         <div class="mb-4">
-            <h2 class="text-lg font-extrabold text-[#0B1F4D]">Home Page Hero Slider Banners (4 Separate Images)</h2>
+            <h2 class="text-lg font-extrabold text-[#7A003C]">Home Page Hero Slider Banners (4 Separate Images)</h2>
             <p class="text-xs text-slate-600">Upload up to 4 banner images separately. They slide automatically every few seconds right above "Trending Deals" on the Home Page.</p>
         </div>
 
@@ -16,7 +16,7 @@
                     @php $b = $banners->get($slot); @endphp
                     <div class="rounded-xl border border-gray-200 p-3.5 bg-gray-50 space-y-2.5 text-xs">
                         <div class="flex items-center justify-between">
-                            <span class="font-extrabold text-[#0B1F4D]">Banner Image {{ $slot }}</span>
+                            <span class="font-extrabold text-[#7A003C]">Banner Image {{ $slot }}</span>
                             @if($b)
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Active</span>
                             @endif
@@ -44,7 +44,7 @@
                 @endforeach
             </div>
 
-            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white text-sm font-bold transition">
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white text-sm font-bold transition">
                 Save All 4 Banner Images
             </button>
         </form>
@@ -53,7 +53,7 @@
     {{-- Company Brand Icons for Home Marquee --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-4 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm h-fit">
-            <h2 class="font-bold text-[#0B1F4D] mb-1">Add Company Brand Icon</h2>
+            <h2 class="font-bold text-[#7A003C] mb-1">Add Company Brand Icon</h2>
             <p class="text-[11px] text-slate-500 mb-4">Uploaded brand icons flow right-to-left in the Home Page marquee below Subcategories.</p>
 
             <form action="{{ route('admin.brands.store') }}" method="POST" enctype="multipart/form-data" class="space-y-3 text-xs">
@@ -70,14 +70,14 @@
                     <label class="font-bold text-slate-700 block mb-1">Sort Order</label>
                     <input type="number" name="sort_order" value="0" class="w-full px-3 py-2 rounded-xl border border-gray-300">
                 </div>
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white font-bold text-sm transition">
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white font-bold text-sm transition">
                     + Add Brand Logo
                 </button>
             </form>
         </div>
 
         <div class="lg:col-span-8 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-            <h2 class="font-bold text-[#0B1F4D] mb-4">Active Marquee Brand Icons ({{ $brands->count() }})</h2>
+            <h2 class="font-bold text-[#7A003C] mb-4">Active Marquee Brand Icons ({{ $brands->count() }})</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 @forelse($brands as $brand)
                     <div class="rounded-xl border border-gray-200 p-3 text-center bg-gray-50 space-y-2">

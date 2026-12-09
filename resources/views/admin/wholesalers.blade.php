@@ -5,20 +5,25 @@
     {{-- Pending Seller Requests Queue --}}
     @if(isset($pendingSellers) && $pendingSellers->isNotEmpty())
         <div class="bg-white rounded-2xl border-2 border-emerald-400 p-5 shadow-sm space-y-3">
-            <h2 class="font-extrabold text-[#0B1F4D] text-base">
+            <h2 class="font-extrabold text-[#7A003C] text-base">
                 Pending Seller Requests ({{ $pendingSellers->count() }}) — Approve to Send Confirmation Email &amp; Enable Login
             </h2>
             @foreach($pendingSellers as $ps)
                 <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div>
                         <strong class="text-sm text-slate-900">{{ $ps->name }}</strong> &mdash;
-                        <span class="font-bold text-[#0B1F4D]">{{ $ps->company_name }}</span>
+                        <span class="font-bold text-[#7A003C]">{{ $ps->company_name }}</span>
                         <span class="block text-slate-700 mt-0.5">
                             GST: <strong>{{ $ps->gst_number ?: 'N/A' }}</strong> &bull;
                             Email: {{ $ps->email }} &bull;
                             Mobile: {{ $ps->phone }}
                             @if($ps->city) &bull; {{ $ps->city }} @endif
                         </span>
+                        @if($ps->address || $ps->district || $ps->pincode)
+                            <span class="block text-slate-600 mt-0.5">
+                                Return Address: {{ collect([$ps->address, $ps->city, $ps->district, $ps->pincode ? 'PIN ' . $ps->pincode : null])->filter()->implode(', ') }}
+                            </span>
+                        @endif
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <form action="{{ route('admin.wholesalers.approve', $ps) }}" method="POST">
@@ -40,26 +45,13 @@
     @endif
 
     {{-- Wholesaler Login Info Box --}}
-    <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Wholesaler Login Details</span>
-            <p class="text-xs text-slate-700 mt-0.5">
-                Wholesaler banane ke baad unhe Email + Password dein — woh normal Login page se hi login karenge:
-                <code class="px-2 py-0.5 rounded bg-white border border-indigo-200 font-bold text-indigo-800">{{ route('login') }}</code>
-            </p>
-        </div>
-        <a href="{{ route('login') }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
-            Open Login Page &nearr;
-        </a>
-    </div>
+   
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {{-- Add New Wholesaler Form --}}
         <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
             <span class="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase mb-1">Super Admin Control</span>
             <h2 class="font-bold text-slate-900 mb-1">Add New Wholesaler</h2>
-            <p class="text-[11px] text-slate-500 mb-4">Yahan se Wholesaler ka Email ID aur Password banayein. Woh main <code>/login</code> page se login karke apne products upload kar payenge.</p>
-
             <form action="{{ route('admin.wholesalers.store') }}" method="POST" class="space-y-3 text-xs">
                 @csrf
                 <div>
@@ -82,6 +74,20 @@
                     <div>
                         <label class="font-bold text-slate-700 block mb-1">City *</label>
                         <input type="text" name="city" value="{{ old('city') }}" required placeholder="Surat / Delhi" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+                    </div>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Full Return / Warehouse Address *</label>
+                    <textarea name="address" rows="2" required placeholder="Shop / Plot No., Street, Area" class="w-full px-3 py-2 rounded-xl border border-slate-300">{{ old('address') }}</textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">District / State *</label>
+                        <input type="text" name="district" value="{{ old('district') }}" required placeholder="e.g. Surat, Gujarat" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Pincode *</label>
+                        <input type="text" name="pincode" value="{{ old('pincode') }}" required maxlength="10" placeholder="395002" class="w-full px-3 py-2 rounded-xl border border-slate-300">
                     </div>
                 </div>
                 <div>
@@ -122,13 +128,13 @@
                                     @if($w->seller_status)
                                         <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase {{ $w->seller_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : ($w->seller_status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700') }}">{{ $w->seller_status }}</span>
                                     @endif
-                                    <span class="block text-indigo-700 font-semibold">{{ $w->email }}</span>
+                                    <span class="block text-pink-700 font-semibold">{{ $w->email }}</span>
                                     <span class="text-slate-500">{{ $w->phone }}</span>
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">
                                     {{ $w->company_name ?: '-' }}
                                     @if($w->gst_number)<span class="block text-[11px] font-semibold text-slate-700">GST: {{ $w->gst_number }}</span>@endif
-                                    <span class="block text-slate-400">{{ $w->city ?: '-' }}</span>
+                                    <span class="block text-slate-500 text-[11px]">{{ collect([$w->address, $w->city, $w->district, $w->pincode])->filter()->implode(', ') ?: '-' }}</span>
                                 </td>
                                 <td class="px-4 py-3 font-bold text-slate-800">{{ $w->products_count }}</td>
                                 <td class="px-4 py-3 text-right">
@@ -139,7 +145,7 @@
                                         <label class="inline-flex items-center gap-1">
                                             <input type="checkbox" name="is_active" value="1" @checked($w->is_active)> Active
                                         </label>
-                                        <button type="submit" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold">Save</button>
+                                        <button type="submit" class="px-3 py-1 rounded-lg bg-pink-600 text-white font-bold">Save</button>
                                     </form>
                                 </td>
                             </tr>

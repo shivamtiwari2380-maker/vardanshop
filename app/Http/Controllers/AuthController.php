@@ -129,7 +129,10 @@ class AuthController extends Controller
             'company_name' => ['required', 'string', 'max:150'],
             'gst_number' => ['required', 'string', 'min:10', 'max:20'],
             'phone' => ['required', 'string', 'min:8', 'max:25', 'unique:users,phone'],
-            'city' => ['nullable', 'string', 'max:100'],
+            'city' => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'pincode' => ['required', 'string', 'max:15'],
+            'address' => ['required', 'string', 'max:500'],
             'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
@@ -139,7 +142,10 @@ class AuthController extends Controller
             'company_name' => $data['company_name'],
             'gst_number' => strtoupper(trim($data['gst_number'])),
             'phone' => $data['phone'],
-            'city' => $data['city'] ?? null,
+            'city' => $data['city'],
+            'district' => $data['district'],
+            'pincode' => $data['pincode'],
+            'address' => $data['address'],
             'email' => $data['email'],
             'role' => 'seller',
             'seller_status' => 'pending',
@@ -236,7 +242,7 @@ class AuthController extends Controller
 
         $this->mergeGuestActivity($request, $user, $guestToken);
 
-        return redirect()->route('home')->with('success', 'Email verified! Welcome to VardanStore, ' . $user->name . '!');
+        return redirect()->route('home')->with('success', 'Email verified! Welcome to VardanShop, ' . $user->name . '!');
     }
 
     public function resendOtp(Request $request): RedirectResponse

@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Mail\OtpMail;
 use App\Mail\SellerApprovalMail;
 use App\Mail\SellerOrderNotificationMail;
+use App\Models\BrandLogo;
 use App\Models\Category;
+use App\Models\HomeBanner;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Subcategory;
 use App\Models\User;
+use App\Support\PublicImageUploader;
 use Database\Seeders\MarketplaceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -29,12 +32,12 @@ class MarketplaceFlowTest extends TestCase
         $this->seed(MarketplaceSeeder::class);
     }
 
-    public function test_home_page_displays_Vardanstore_categories_subcategories_and_excludes_real_estate_feed(): void
+    public function test_home_page_displays_Vardanshop_categories_subcategories_and_excludes_real_estate_feed(): void
     {
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('VardanStore');
+        $response->assertSee('VardanShop');
         $response->assertSee('Account');
         $response->assertSee('Real Estate');
         $response->assertSee('Garments &amp; Apparel', false);
@@ -60,7 +63,7 @@ class MarketplaceFlowTest extends TestCase
         $res->assertSee('Original Brand');
         $res->assertSee('Authorized Seller');
         $res->assertSee('Order delivered in 4 days');
-        $res->assertSee('Sold By');
+        $res->assertSee('Verified Seller');
         $res->assertSee($product->displayCompanyName());
 
         // JSON serialization never exposes hidden seller contact fields
@@ -462,6 +465,8 @@ class MarketplaceFlowTest extends TestCase
         $product = Product::where('title', 'Designer Cotton Kurti Set')->firstOrFail();
         $this->assertEquals('pending', $product->status);
         $this->assertCount(4, $product->allImageUrls());
+        $this->assertStringStartsWith('images/products/', $product->image);
+        $this->assertFileExists(public_path($product->image));
 
         // Pending product must NOT appear on public storefront before admin approval
         $this->get('/')->assertDontSee('Designer Cotton Kurti Set');
@@ -478,6 +483,12 @@ class MarketplaceFlowTest extends TestCase
 
         $this->assertEquals('approved', $product->fresh()->status);
         $this->get('/')->assertSee('Designer Cotton Kurti Set');
+
+        // Clean up temporary fake test images from public/images/products
+        PublicImageUploader::deleteIfUploaded($product->image, 'products');
+        foreach ($product->gallery ?? [] as $gPath) {
+            PublicImageUploader::deleteIfUploaded($gPath, 'products');
+        }
     }
 
     public function test_admin_four_banners_brand_marquee_smart_search_and_clothes_checkout_work(): void
@@ -513,10 +524,10 @@ class MarketplaceFlowTest extends TestCase
 
         $this->post(route('logout'));
 
-        // Home displays VardanStore, 4 banner slider titles, and brand marquee
+        // Home displays VardanShop, 4 banner slider titles, and brand marquee
         $homeRes = $this->get('/');
         $homeRes->assertOk()
-            ->assertSee('VardanStore')
+            ->assertSee('VardanShop')
             ->assertSee('Super Winter Clearance')
             ->assertSee('Festive Kurti Mania')
             ->assertSee('<marquee', false)
@@ -620,6 +631,19 @@ class MarketplaceFlowTest extends TestCase
         $this->assertEquals('Amit Vardan', $consumer->name);
         $this->assertEquals('office', $consumer->address_type);
         $this->assertEquals('122002', $consumer->pincode);
+
+        // Verify uploaded banner/brand/shirt images were stored under public/images and clean them up
+        $this->assertStringStartsWith('images/products/', $shirt->image);
+        PublicImageUploader::deleteIfUploaded($shirt->image, 'products');
+        foreach ($shirt->gallery ?? [] as $gPath) {
+            PublicImageUploader::deleteIfUploaded($gPath, 'products');
+        }
+        foreach (HomeBanner::where('image', 'like', 'images/banners/%')->get() as $b) {
+            PublicImageUploader::deleteIfUploaded($b->image, 'banners');
+        }
+        foreach (BrandLogo::where('image', 'like', 'images/brands/%')->get() as $br) {
+            PublicImageUploader::deleteIfUploaded($br->image, 'brands');
+        }
     }
 
     public function test_become_a_seller_request_blocks_login_until_admin_approves_and_sends_email(): void
@@ -642,7 +666,10 @@ class MarketplaceFlowTest extends TestCase
             'company_name' => 'Karan Apparels Pvt Ltd',
             'gst_number' => '07aabcu9603r1zm',
             'phone' => '9876500111',
+            'address' => 'Plot 42, Textile Market, Ring Road',
             'city' => 'Surat',
+            'district' => 'Surat, Gujarat',
+            'pincode' => '395002',
             'email' => 'karan.seller@example.com',
             'password' => 'SellerPass@123',
             'password_confirmation' => 'SellerPass@123',
@@ -652,6 +679,8 @@ class MarketplaceFlowTest extends TestCase
         $this->assertEquals('seller', $seller->role);
         $this->assertEquals('pending', $seller->seller_status);
         $this->assertEquals('07AABCU9603R1ZM', $seller->gst_number);
+        $this->assertEquals('Plot 42, Textile Market, Ring Road', $seller->address);
+        $this->assertEquals('395002', $seller->pincode);
         $this->assertFalse($seller->is_active);
 
         // Seller CANNOT log in until Super Admin accepts request
@@ -661,12 +690,18 @@ class MarketplaceFlowTest extends TestCase
         ])->assertSessionHasErrors('login');
         $this->assertGuest();
 
-        // Admin sees request on Dashboard & Sellers page and approves it
+        // Admin sees request on Dashboard & Sellers page (including return address) and approves it
         $admin = User::where('email', 'admin@infobazaar.test')->firstOrFail();
         $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Karan Apparels Pvt Ltd')
-            ->assertSee('07AABCU9603R1ZM');
+            ->assertSee('07AABCU9603R1ZM')
+            ->assertSee('Plot 42, Textile Market, Ring Road');
+
+        $this->actingAs($admin)->get(route('admin.wholesalers'))
+            ->assertOk()
+            ->assertSee('Plot 42, Textile Market, Ring Road')
+            ->assertSee('395002');
 
         $this->actingAs($admin)->post(route('admin.wholesalers.approve', $seller))
             ->assertRedirect();
@@ -686,5 +721,368 @@ class MarketplaceFlowTest extends TestCase
             'password' => 'SellerPass@123',
         ])->assertRedirect(route('seller.dashboard'));
         $this->assertAuthenticatedAs($seller);
+    }
+
+    public function test_seller_controls_product_return_policy_between_4_and_7_days_or_not_returnable(): void
+    {
+        $seller = User::where('email', 'seller@infobazaar.test')->firstOrFail();
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $category = Category::where('slug', '!=', 'real-estate')->firstOrFail();
+        $subcategory = Subcategory::where('category_id', $category->id)->firstOrFail();
+
+        // Seller create form shows Return Policy options (Not Returnable & 4..7 Days)
+        $this->actingAs($seller)->get(route('seller.listings.create'))
+            ->assertOk()
+            ->assertSee('Not Returnable')
+            ->assertSee('4 Days Return')
+            ->assertSee('7 Days Return');
+
+        // Reject out-of-range return days (e.g., 2 days or 10 days)
+        $this->actingAs($seller)->post(route('seller.listings.store'), [
+            'category_id' => $category->id,
+            'subcategory_id' => $subcategory->id,
+            'title' => 'Invalid Return Days Item',
+            'company_name' => 'Agarwal Trade & Properties',
+            'listing_type' => 'retail',
+            'public_summary' => 'Testing out-of-range return policy rejection.',
+            'price' => 499,
+            'stock_quantity' => 10,
+            'delivery_days' => 4,
+            'return_days' => 2,
+            'availability_status' => 'available',
+        ])->assertSessionHasErrors('return_days');
+
+        // Store product with minimum 4 days return
+        $this->actingAs($seller)->post(route('seller.listings.store'), [
+            'category_id' => $category->id,
+            'subcategory_id' => $subcategory->id,
+            'title' => 'Cotton Kurta 4-Day Return',
+            'company_name' => 'Agarwal Trade & Properties',
+            'listing_type' => 'retail',
+            'public_summary' => 'Pure cotton kurta with 4-day easy return policy.',
+            'price' => 599,
+            'stock_quantity' => 15,
+            'delivery_days' => 4,
+            'return_days' => 4,
+            'availability_status' => 'available',
+        ])->assertRedirect(route('seller.dashboard'));
+
+        $product = Product::where('title', 'Cotton Kurta 4-Day Return')->firstOrFail();
+        $product->update(['status' => 'approved']);
+        $this->assertEquals(4, $product->return_days);
+
+        // Product & Buy pages show 4-day return policy
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Returnable within 4 days after delivery')
+            ->assertSee('4-Day Return Policy');
+
+        $this->actingAs($consumer)->get(route('buy.show', $product))
+            ->assertOk()
+            ->assertSee('4-Day Easy Returns');
+
+        // Seller updates product to Not Returnable (0)
+        $this->actingAs($seller)->put(route('seller.listings.update', $product), [
+            'category_id' => $category->id,
+            'subcategory_id' => $subcategory->id,
+            'title' => 'Cotton Kurta 4-Day Return',
+            'company_name' => 'Agarwal Trade & Properties',
+            'listing_type' => 'retail',
+            'public_summary' => 'Updated to non-returnable clearance sale item.',
+            'price' => 599,
+            'stock_quantity' => 15,
+            'delivery_days' => 4,
+            'return_days' => 0,
+            'availability_status' => 'available',
+        ])->assertRedirect(route('seller.dashboard'));
+
+        $product->refresh();
+        $product->update(['status' => 'approved']);
+        $this->assertEquals(0, $product->return_days);
+        $this->assertFalse($product->isReturnable());
+
+        // Product & Buy pages show Not Returnable
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Not Returnable');
+
+        $this->actingAs($consumer)->get(route('buy.show', $product))
+            ->assertOk()
+            ->assertSee('Not Returnable');
+    }
+
+    public function test_cart_place_order_buys_all_items_together_via_cod_and_razorpay(): void
+    {
+        Mail::fake();
+
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $products = Product::approved()
+            ->nonRealEstate()
+            ->where('price', '>', 0)
+            ->take(2)
+            ->get();
+
+        $this->assertCount(2, $products);
+        [$p1, $p2] = [$products[0], $products[1]];
+        $p1->update(['stock_quantity' => 10, 'is_available' => true, 'availability_status' => 'available']);
+        $p2->update(['stock_quantity' => 10, 'is_available' => true, 'availability_status' => 'available']);
+
+        // Add 2 items (qty 2 + qty 1) into cart
+        $this->actingAs($consumer)->postJson(route('cart.add', $p1), ['quantity' => 2])->assertOk();
+        $this->actingAs($consumer)->postJson(route('cart.add', $p2), ['quantity' => 1])->assertOk();
+
+        // Cart index displays combined Place Order button
+        $this->actingAs($consumer)->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('Place Order')
+            ->assertSee(route('cart.checkout'));
+
+        // Cart checkout page lists both items and combined total
+        $combinedTotal = round(((float) $p1->price * 2) + (float) $p2->price, 2);
+        $this->actingAs($consumer)->get(route('cart.checkout'))
+            ->assertOk()
+            ->assertSee($p1->title)
+            ->assertSee($p2->title)
+            ->assertSee(number_format($combinedTotal, 2));
+
+        // Place combined COD order for all items in cart
+        $this->actingAs($consumer)->post(route('cart.placeOrder'), [
+            'buyer_name' => 'Amit Sharma',
+            'buyer_phone' => '9844400004',
+            'buyer_email' => 'consumer@infobazaar.test',
+            'house_no' => 'House 12',
+            'road_area' => 'Sector 18',
+            'pincode' => '201301',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'address_type' => 'home',
+            'payment_method' => 'cod',
+        ])->assertRedirect(route('cart.checkout.success'));
+
+        $this->assertEquals(8, $p1->fresh()->stock_quantity);
+        $this->assertEquals(9, $p2->fresh()->stock_quantity);
+        $this->assertEquals(0, \App\Models\CartItem::where('user_id', $consumer->id)->count());
+
+        $this->actingAs($consumer)->get(route('cart.checkout.success'))
+            ->assertOk()
+            ->assertSee($p1->title)
+            ->assertSee($p2->title);
+
+        // Now add both items again and pay combined amount via Razorpay
+        $this->actingAs($consumer)->postJson(route('cart.add', $p1), ['quantity' => 1])->assertOk();
+        $this->actingAs($consumer)->postJson(route('cart.add', $p2), ['quantity' => 1])->assertOk();
+
+        $rzpTotal = round((float) $p1->price + (float) $p2->price, 2);
+        $rzpPaise = (int) round($rzpTotal * 100);
+
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_cart_999',
+                'amount' => $rzpPaise,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_cart_888' => Http::response([
+                'id' => 'pay_cart_888',
+                'order_id' => 'order_cart_999',
+                'method' => 'upi',
+                'status' => 'captured',
+                'amount' => $rzpPaise,
+            ], 200),
+        ]);
+
+        $createRes = $this->actingAs($consumer)->postJson(route('payment.createCartOrder'), [
+            'buyer_name' => 'Amit Sharma',
+            'buyer_phone' => '9844400004',
+            'buyer_email' => 'consumer@infobazaar.test',
+            'house_no' => 'House 12',
+            'road_area' => 'Sector 18',
+            'pincode' => '201301',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'address_type' => 'work',
+        ]);
+
+        $createRes->assertOk()->assertJson([
+            'razorpay_order_id' => 'order_cart_999',
+            'amount' => $rzpPaise,
+        ]);
+
+        $paymentId = $createRes->json('payment_id');
+        $sig = hash_hmac('sha256', 'order_cart_999|pay_cart_888', 'rzp_test_secret_456');
+
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $paymentId,
+            'razorpay_order_id' => 'order_cart_999',
+            'razorpay_payment_id' => 'pay_cart_888',
+            'razorpay_signature' => $sig,
+        ])->assertRedirect(route('payment.success', ['payment_id' => $paymentId]));
+
+        // Both orders marked paid & placed (pending seller confirmation), stock decremented, and cart cleared!
+        $paidBatch = Order::where('user_id', $consumer->id)->where('gateway_payment_id', 'pay_cart_888')->get();
+        $this->assertCount(2, $paidBatch);
+        $this->assertTrue($paidBatch->every(fn ($o) => $o->payment_status === 'paid' && $o->order_status === 'pending'));
+        $this->assertEquals(7, $p1->fresh()->stock_quantity);
+        $this->assertEquals(8, $p2->fresh()->stock_quantity);
+        $this->assertEquals(0, \App\Models\CartItem::where('user_id', $consumer->id)->count());
+
+        $this->actingAs($consumer)->get(route('payment.success', ['payment_id' => $paymentId]))
+            ->assertOk()
+            ->assertSee($p1->title)
+            ->assertSee($p2->title);
+    }
+
+    public function test_review_image_upload_seller_order_preview_status_and_delivered_qr_receipt(): void
+    {
+        Mail::fake();
+
+        $seller = User::where('email', 'seller@infobazaar.test')->firstOrFail();
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $product = Product::where('user_id', $seller->id)
+            ->approved()
+            ->nonRealEstate()
+            ->where('price', '>', 0)
+            ->firstOrFail();
+
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+        // 1. Consumer submits a product review WITH an uploaded photo
+        $this->actingAs($consumer)->post(route('reviews.store', $product), [
+            'rating' => 5,
+            'comment' => 'Great fabric and fast delivery!',
+            'image' => UploadedFile::fake()->createWithContent('rev.png', $pngBinary),
+        ])->assertRedirect();
+
+        $review = \App\Models\ProductReview::latest('id')->firstOrFail();
+        $this->assertNotNull($review->image);
+        $this->assertStringStartsWith('images/reviews/', $review->image);
+        $this->assertFileExists(public_path($review->image));
+
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Great fabric and fast delivery!')
+            ->assertSee($review->imageUrl());
+
+        PublicImageUploader::deleteIfUploaded($review->image, 'reviews');
+
+        // 2. Buyer places order -> seller receives email with Preview link; receipt is LOCKED until delivered
+        $this->actingAs($consumer)->post(route('buy.store', $product), [
+            'buyer_name' => 'Amit Buyer',
+            'buyer_phone' => '9844400004',
+            'buyer_email' => 'consumer@infobazaar.test',
+            'house_no' => 'Flat 101',
+            'road_area' => 'MG Road',
+            'pincode' => '201301',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'address_type' => 'home',
+            'quantity' => 2,
+            'payment_method' => 'cod',
+        ])->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $this->assertEquals('pending', $order->order_status);
+
+        Mail::assertSent(SellerOrderNotificationMail::class, fn ($m) => $m->eventType === 'placed');
+
+        // Before delivery, receipt route shows tracking + locked notice (NOT Tax Invoice)
+        $this->actingAs($consumer)->get(route('orders.receipt', $order->order_number))
+            ->assertOk()
+            ->assertSee('Order Tracking')
+            ->assertSee('Order Date:')
+            ->assertSee('Tax Invoice / QR Receipt will be available only after your order is marked')
+            ->assertDontSee('VardanShop Tax Invoice');
+
+        $this->post(route('logout'));
+
+        // 3. Seller previews order, confirms -> dispatches -> marks Delivered
+        $this->actingAs($seller)->get(route('seller.orders.preview', $order->order_number))
+            ->assertOk()
+            ->assertSee('Seller Order Preview')
+            ->assertSee('Amit Buyer')
+            ->assertSee('Ship From / Return Address');
+
+        $this->actingAs($seller)->post(route('seller.orders.status', $order->order_number), [
+            'order_status' => 'confirmed',
+        ])->assertRedirect();
+        $this->assertEquals('confirmed', $order->fresh()->order_status);
+
+        $this->actingAs($seller)->post(route('seller.orders.status', $order->order_number), [
+            'order_status' => 'dispatched',
+        ])->assertRedirect();
+        $this->assertEquals('dispatched', $order->fresh()->order_status);
+
+        $this->actingAs($seller)->post(route('seller.orders.status', $order->order_number), [
+            'order_status' => 'delivered',
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertEquals('delivered', $order->order_status);
+        $this->assertEquals('paid', $order->payment_status);
+        $this->assertNotNull($order->delivered_at);
+
+        $this->post(route('logout'));
+
+        // 4. Now buyer opens receipt -> sees Flipkart-style Tax Invoice, GST, Order Date, QR Code & Seller Return Address!
+        $this->actingAs($consumer)->get(route('orders.receipt', $order->order_number))
+            ->assertOk()
+            ->assertSee('VardanShop Tax Invoice')
+            ->assertSee('INV-' . $order->order_number)
+            ->assertSee('CGST (2.5%)')
+            ->assertSee('SGST (2.5%)')
+            ->assertSee('Sold By &amp; Return Address (If Undelivered)', false)
+            ->assertSee('Scan QR for Invoice Details')
+            ->assertSee('invoice-qr-box');
+    }
+
+    public function test_admin_created_wholesaler_with_full_address_propagates_to_product_return_address(): void
+    {
+        $admin = User::where('email', 'admin@infobazaar.test')->firstOrFail();
+        $category = Category::where('slug', '!=', 'real-estate')->firstOrFail();
+        $subcategory = Subcategory::where('category_id', $category->id)->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.wholesalers.store'), [
+            'name' => 'Ramesh Wholesaler',
+            'company_name' => 'Ramesh Hub Pvt Ltd',
+            'gst_number' => '09aabcr1234a1z5',
+            'phone' => '9811122334',
+            'address' => 'Shop 18, Gandhi Market',
+            'city' => 'Kanpur',
+            'district' => 'Kanpur Nagar, UP',
+            'pincode' => '208001',
+            'email' => 'ramesh.wholesale@example.com',
+            'password' => 'Wholesale@123',
+        ])->assertRedirect();
+
+        $wholesaler = User::where('email', 'ramesh.wholesale@example.com')->firstOrFail();
+        $this->assertEquals('Shop 18, Gandhi Market', $wholesaler->address);
+        $this->assertEquals('Kanpur Nagar, UP', $wholesaler->district);
+        $this->assertEquals('208001', $wholesaler->pincode);
+
+        $this->post(route('logout'));
+
+        // Wholesaler logs in and creates product without typing address manually -> inherits full return address
+        $this->actingAs($wholesaler)->post(route('seller.listings.store'), [
+            'category_id' => $category->id,
+            'subcategory_id' => $subcategory->id,
+            'title' => 'Wholesale Bedsheet Pack',
+            'company_name' => 'Ramesh Hub Pvt Ltd',
+            'listing_type' => 'retail',
+            'public_summary' => 'Cotton wholesale bedsheet bundle for retail stores.',
+            'price' => 899,
+            'stock_quantity' => 25,
+            'delivery_days' => 4,
+            'return_days' => 5,
+            'availability_status' => 'available',
+        ])->assertRedirect(route('seller.dashboard'));
+
+        $product = Product::where('title', 'Wholesale Bedsheet Pack')->firstOrFail();
+        $this->assertStringContainsString('Shop 18, Gandhi Market', $product->exact_address);
+        $this->assertStringContainsString('PIN 208001', $product->exact_address);
     }
 }

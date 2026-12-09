@@ -5,7 +5,7 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
             <span class="text-xs text-slate-500">Categories / Subcategories</span>
-            <p class="text-2xl font-extrabold text-[#0B1F4D] mt-1">{{ $stats['categories'] }} / {{ $stats['subcategories'] }}</p>
+            <p class="text-2xl font-extrabold text-[#7A003C] mt-1">{{ $stats['categories'] }} / {{ $stats['subcategories'] }}</p>
         </div>
         <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
             <span class="text-xs text-slate-500">Products (Pending Approval)</span>
@@ -17,7 +17,7 @@
         </div>
         <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
             <span class="text-xs text-slate-500">Total Users &amp; Sellers</span>
-            <p class="text-2xl font-extrabold text-[#0B1F4D] mt-1">{{ $stats['users'] }} ({{ $stats['pending_sellers'] ?? 0 }} req)</p>
+            <p class="text-2xl font-extrabold text-[#7A003C] mt-1">{{ $stats['users'] }} ({{ $stats['pending_sellers'] ?? 0 }} req)</p>
         </div>
     </div>
 
@@ -27,17 +27,20 @@
         <div class="flex items-center justify-between">
             <div>
                 <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">New Seller Requests</span>
-                <h2 class="text-lg font-extrabold text-[#0B1F4D]">Pending Seller Approvals ({{ $pendingSellers->count() }})</h2>
+                <h2 class="text-lg font-extrabold text-[#7A003C]">Pending Seller Approvals ({{ $pendingSellers->count() }})</h2>
             </div>
-            <a href="{{ route('admin.wholesalers') }}" class="text-xs font-bold text-sky-600 hover:underline">Manage All Sellers &rarr;</a>
+            <a href="{{ route('admin.wholesalers') }}" class="text-xs font-bold text-pink-600 hover:underline">Manage All Sellers &rarr;</a>
         </div>
 
         @foreach($pendingSellers as $ps)
             <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
                 <div class="text-xs space-y-1">
                     <strong class="text-sm text-slate-900 block">{{ $ps->name }} &bull; {{ $ps->company_name }}</strong>
-                    <span class="text-[#0B1F4D] font-bold block">GST: {{ $ps->gst_number ?: 'N/A' }}</span>
+                    <span class="text-[#7A003C] font-bold block">GST: {{ $ps->gst_number ?: 'N/A' }}</span>
                     <span class="text-slate-600 block">Email: {{ $ps->email }} &bull; Mobile: {{ $ps->phone }} {{ $ps->city ? '• ' . $ps->city : '' }}</span>
+                    @if($ps->address || $ps->district || $ps->pincode)
+                        <span class="text-slate-600 block">Return Address: {{ collect([$ps->address, $ps->city, $ps->district, $ps->pincode ? 'PIN ' . $ps->pincode : null])->filter()->implode(', ') }}</span>
+                    @endif
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <form action="{{ route('admin.wholesalers.approve', $ps) }}" method="POST" class="inline">
@@ -62,10 +65,10 @@
     <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-                <h2 class="text-base font-extrabold text-[#0B1F4D]">Home Page Hero Banner Slider (4 Separate Images)</h2>
+                <h2 class="text-base font-extrabold text-[#7A003C]">Home Page Hero Banner Slider (4 Separate Images)</h2>
                 <p class="text-xs text-slate-500">Upload up to 4 banner images independently. They slide automatically above Trending Deals.</p>
             </div>
-            <a href="{{ route('admin.banners') }}" class="text-xs font-bold text-sky-600 hover:underline">Manage Banners &amp; Brand Marquee &rarr;</a>
+            <a href="{{ route('admin.banners') }}" class="text-xs font-bold text-pink-600 hover:underline">Manage Banners &amp; Brand Marquee &rarr;</a>
         </div>
         <form action="{{ route('admin.banners.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
@@ -73,7 +76,7 @@
                 @foreach([1, 2, 3, 4] as $slot)
                     @php $b = $banners->get($slot); @endphp
                     <div class="p-3 rounded-xl border border-gray-200 bg-gray-50 space-y-2 text-xs">
-                        <span class="font-bold text-[#0B1F4D] block">Slider Banner {{ $slot }}</span>
+                        <span class="font-bold text-[#7A003C] block">Slider Banner {{ $slot }}</span>
                         @if($b)
                             <img src="{{ $b->imageUrl() }}" alt="Banner {{ $slot }}" class="w-full h-16 object-cover rounded-lg border border-gray-200">
                         @endif
@@ -82,7 +85,7 @@
                     </div>
                 @endforeach
             </div>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-[#0B1F4D] hover:bg-sky-500 text-white text-xs font-bold transition">
+            <button type="submit" class="px-5 py-2 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white text-xs font-bold transition">
                 Upload / Update Slider Banners
             </button>
         </form>
@@ -93,9 +96,9 @@
         <div class="flex items-center justify-between">
             <div>
                 <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Admin Verification Queue</span>
-                <h2 class="text-lg font-extrabold text-[#0B1F4D]">Pending Products from Sellers ({{ $pendingProducts->count() }})</h2>
+                <h2 class="text-lg font-extrabold text-[#7A003C]">Pending Products from Sellers ({{ $pendingProducts->count() }})</h2>
             </div>
-            <a href="{{ route('admin.products', ['status' => 'pending']) }}" class="text-xs font-bold text-sky-600 hover:underline">Manage All &rarr;</a>
+            <a href="{{ route('admin.products', ['status' => 'pending']) }}" class="text-xs font-bold text-pink-600 hover:underline">Manage All &rarr;</a>
         </div>
 
         @forelse($pendingProducts as $pp)
@@ -104,7 +107,7 @@
                     <img src="{{ $pp->imageUrl() }}" alt="{{ $pp->title }}" class="w-16 h-16 rounded-xl object-cover border border-gray-200 shrink-0">
                     <div class="text-xs space-y-1">
                         <strong class="text-sm text-slate-900 block">{{ $pp->title }}</strong>
-                        <span class="text-sky-700 font-bold block">Seller: {{ $pp->user?->name }} ({{ $pp->displayCompanyName() }})</span>
+                        <span class="text-pink-700 font-bold block">Seller: {{ $pp->user?->name }} ({{ $pp->displayCompanyName() }})</span>
                         <span class="text-slate-600 block">
                             {{ $pp->category?->name }} &rsaquo; {{ $pp->subcategory?->name }} &bull;
                             Price: <strong>&#8377;{{ number_format((float) $pp->price, 0) }}</strong>
@@ -146,8 +149,8 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="font-bold text-[#0B1F4D]">Recent Uploaded Listings</h2>
-                <a href="{{ route('admin.products') }}" class="text-xs font-bold text-sky-600 hover:underline">Manage All</a>
+                <h2 class="font-bold text-[#7A003C]">Recent Uploaded Listings</h2>
+                <a href="{{ route('admin.products') }}" class="text-xs font-bold text-pink-600 hover:underline">Manage All</a>
             </div>
             <div class="space-y-2.5 text-xs">
                 @foreach($recentProducts as $p)
@@ -164,8 +167,8 @@
 
         <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="font-bold text-[#0B1F4D]">Recent Customer Orders</h2>
-                <a href="{{ route('admin.orders') }}" class="text-xs font-bold text-sky-600 hover:underline">View All</a>
+                <h2 class="font-bold text-[#7A003C]">Recent Customer Orders</h2>
+                <a href="{{ route('admin.orders') }}" class="text-xs font-bold text-pink-600 hover:underline">View All</a>
             </div>
             <div class="space-y-2.5 text-xs">
                 @forelse($recentOrders as $ord)

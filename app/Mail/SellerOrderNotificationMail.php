@@ -21,8 +21,8 @@ class SellerOrderNotificationMail extends Mailable
     public function envelope(): Envelope
     {
         $subject = $this->eventType === 'cancelled'
-            ? "Order Cancelled ({$this->order->order_number}) - VardanStore"
-            : "New Order Received ({$this->order->order_number}) - VardanStore";
+            ? "Order Cancelled ({$this->order->order_number}) - VardanShop"
+            : "New Order Received ({$this->order->order_number}) - VardanShop";
 
         return new Envelope(subject: $subject);
     }

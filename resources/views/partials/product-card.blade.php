@@ -33,13 +33,13 @@
     {{-- Card Body --}}
     <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col">
         {{-- Company Name --}}
-        <span class="text-[10px] sm:text-[11px] font-bold text-sky-600 uppercase tracking-wide truncate">
+        <span class="text-[10px] sm:text-[11px] font-bold text-pink-600 uppercase tracking-wide truncate">
             {{ $product->displayCompanyName() }}
         </span>
 
         {{-- Title --}}
         <h3 class="font-bold text-slate-900 text-xs sm:text-sm leading-snug line-clamp-2 mt-0.5">
-            <a href="{{ route('products.show', $product) }}" class="hover:text-sky-600 transition">{{ $product->title }}</a>
+            <a href="{{ route('products.show', $product) }}" class="hover:text-pink-600 transition">{{ $product->title }}</a>
         </h3>
 
         {{-- Short Description --}}
@@ -47,7 +47,7 @@
 
         {{-- Price + Strikethrough Old Price --}}
         <div class="flex flex-wrap items-baseline gap-1.5 mt-2">
-            <span class="vs-price-display text-sm sm:text-base font-extrabold text-[#0B1F4D]">
+            <span class="vs-price-display text-sm sm:text-base font-extrabold text-[#7A003C]">
                 &#8377;{{ number_format($unitPrice, 0) }}
             </span>
             @if($oldPrice > $unitPrice)
@@ -73,9 +73,9 @@
                 <div class="flex items-center justify-between bg-gray-100 rounded-lg px-2 py-1 border border-gray-200">
                     <span class="text-[10px] font-semibold text-slate-600">Qty</span>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="changeCardQty(this, -1, {{ $unitPrice }}, {{ $oldPrice }})" class="w-5 h-5 rounded bg-white border border-gray-300 text-xs font-bold text-[#0B1F4D] hover:bg-sky-500 hover:text-white flex items-center justify-center">-</button>
+                        <button type="button" onclick="changeCardQty(this, -1, {{ $unitPrice }}, {{ $oldPrice }})" class="w-5 h-5 rounded bg-white border border-gray-300 text-xs font-bold text-[#7A003C] hover:bg-pink-500 hover:text-white flex items-center justify-center">-</button>
                         <span class="vs-qty-value text-xs font-extrabold text-slate-900 min-w-[14px] text-center">1</span>
-                        <button type="button" onclick="changeCardQty(this, 1, {{ $unitPrice }}, {{ $oldPrice }})" class="w-5 h-5 rounded bg-white border border-gray-300 text-xs font-bold text-[#0B1F4D] hover:bg-sky-500 hover:text-white flex items-center justify-center">+</button>
+                        <button type="button" onclick="changeCardQty(this, 1, {{ $unitPrice }}, {{ $oldPrice }})" class="w-5 h-5 rounded bg-white border border-gray-300 text-xs font-bold text-[#7A003C] hover:bg-pink-500 hover:text-white flex items-center justify-center">+</button>
                     </div>
                 </div>
 
@@ -83,14 +83,14 @@
                     <form action="{{ route('cart.add', $product) }}" method="POST" onsubmit="addToCartFromCard(this, event)">
                         @csrf
                         <input type="hidden" name="quantity" value="1" class="vs-qty-input">
-                        <button type="submit" class="w-full py-1.5 sm:py-2 px-2 rounded-lg text-[11px] font-bold border border-[#0B1F4D] text-[#0B1F4D] hover:bg-sky-500 hover:text-white hover:border-sky-500 transition flex items-center justify-center gap-1">
+                        <button type="submit" class="w-full py-1.5 sm:py-2 px-2 rounded-lg text-[11px] font-bold border border-[#7A003C] text-[#7A003C] hover:bg-pink-500 hover:text-white hover:border-pink-500 transition flex items-center justify-center gap-1">
                             <i class="fa-solid fa-cart-plus"></i> Add Cart
                         </button>
                     </form>
 
                     <a href="{{ route('products.show', $product) }}?qty=1"
                        data-base-href="{{ route('products.show', $product) }}"
-                       class="vs-buy-link w-full py-1.5 sm:py-2 px-2 rounded-lg text-[11px] font-bold bg-[#0B1F4D] hover:bg-sky-500 text-white transition flex items-center justify-center gap-1">
+                       class="vs-buy-link w-full py-1.5 sm:py-2 px-2 rounded-lg text-[11px] font-bold bg-[#7A003C] hover:bg-pink-500 text-white transition flex items-center justify-center gap-1">
                         <i class="fa-solid fa-bolt"></i> Buy
                     </a>
                 </div>

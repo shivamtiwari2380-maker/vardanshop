@@ -21,8 +21,8 @@ class OtpMail extends Mailable
     public function envelope(): Envelope
     {
         $subject = $this->purpose === 'reset_password'
-            ? 'VardanStore Password Reset OTP (Valid 3 Minutes)'
-            : 'VardanStore Account Verification OTP (Valid 3 Minutes)';
+            ? 'VardanShop Password Reset OTP (Valid 3 Minutes)'
+            : 'VardanShop Account Verification OTP (Valid 3 Minutes)';
 
         return new Envelope(subject: $subject);
     }

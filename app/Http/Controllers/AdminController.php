@@ -12,12 +12,12 @@ use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Models\Subcategory;
 use App\Models\User;
+use App\Support\PublicImageUploader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -62,7 +62,7 @@ class AdminController extends Controller
         $banners = HomeBanner::orderBy('slot')->get()->keyBy('slot');
         $brands = BrandLogo::orderBy('sort_order')->orderBy('name')->get();
 
-        $seo = ['title' => 'Admin Control Panel | VardanStore', 'robots' => 'noindex,nofollow'];
+        $seo = ['title' => 'Admin Control Panel | VardanShop', 'robots' => 'noindex,nofollow'];
 
         return view('admin.dashboard', compact('stats', 'recentOrders', 'pendingProducts', 'pendingSellers', 'recentProducts', 'banners', 'brands', 'seo'));
     }
@@ -72,7 +72,7 @@ class AdminController extends Controller
     {
         $banners = HomeBanner::orderBy('slot')->get()->keyBy('slot');
         $brands = BrandLogo::orderBy('sort_order')->orderBy('name')->get();
-        $seo = ['title' => 'Banners & Brand Logos | Admin | VardanStore', 'robots' => 'noindex,nofollow'];
+        $seo = ['title' => 'Banners & Brand Logos | Admin | VardanShop', 'robots' => 'noindex,nofollow'];
 
         return view('admin.banners', compact('banners', 'brands', 'seo'));
     }
@@ -99,11 +99,8 @@ class AdminController extends Controller
             $imagePath = $existing?->image;
 
             if ($request->hasFile("banner_{$slot}")) {
-                if ($imagePath && str_starts_with($imagePath, 'banners/')) {
-                    Storage::disk('public')->delete($imagePath);
-                }
-                $file = $request->file("banner_{$slot}");
-                $imagePath = $file->storeAs('banners', "banner-{$slot}-" . Str::uuid()->toString() . '.' . $file->extension(), 'public');
+                PublicImageUploader::deleteIfUploaded($imagePath, 'banners');
+                $imagePath = PublicImageUploader::save($request->file("banner_{$slot}"), 'banners', "banner-{$slot}");
             }
 
             if ($imagePath) {
@@ -130,8 +127,7 @@ class AdminController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
         ]);
 
-        $file = $request->file('image');
-        $imagePath = $file->storeAs('brands', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+        $imagePath = PublicImageUploader::save($request->file('image'), 'brands');
 
         BrandLogo::create([
             'name' => $data['name'],
@@ -145,9 +141,7 @@ class AdminController extends Controller
 
     public function destroyBrand(BrandLogo $brandLogo): RedirectResponse
     {
-        if ($brandLogo->image && str_starts_with($brandLogo->image, 'brands/')) {
-            Storage::disk('public')->delete($brandLogo->image);
-        }
+        PublicImageUploader::deleteIfUploaded($brandLogo->image, 'brands');
         $brandLogo->delete();
 
         return back()->with('success', 'Brand logo removed.');
@@ -276,8 +270,7 @@ class AdminController extends Controller
 
         $imagePath = null;
         if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $imagePath = $file->storeAs('subcategories', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+            $imagePath = PublicImageUploader::save($request->file('image'), 'subcategories');
         }
 
         Subcategory::create([
@@ -286,7 +279,7 @@ class AdminController extends Controller
             'slug' => $slug,
             'image' => $imagePath,
             'description' => $data['description'] ?? null,
-            'meta_title' => ($data['meta_title'] ?? null) ?: "{$data['name']} - {$cat->name} | VardanStore",
+            'meta_title' => ($data['meta_title'] ?? null) ?: "{$data['name']} - {$cat->name} | VardanShop",
             'meta_description' => ($data['meta_description'] ?? null) ?: ($data['description'] ?? null),
             'meta_keywords' => $data['meta_keywords'] ?? null,
             'sort_order' => $data['sort_order'] ?? 0,
@@ -312,8 +305,8 @@ class AdminController extends Controller
 
         $imagePath = $subcategory->image;
         if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $imagePath = $file->storeAs('subcategories', Str::uuid()->toString() . '.' . $file->extension(), 'public');
+            PublicImageUploader::deleteIfUploaded($imagePath, 'subcategories');
+            $imagePath = PublicImageUploader::save($request->file('image'), 'subcategories');
         }
 
         $subcategory->update([
@@ -336,6 +329,7 @@ class AdminController extends Controller
         if ($subcategory->products()->exists()) {
             return back()->with('error', 'Cannot delete subcategory with existing products.');
         }
+        PublicImageUploader::deleteIfUploaded($subcategory->image, 'subcategories');
         $subcategory->delete();
         return back()->with('success', 'Subcategory deleted.');
     }
@@ -393,7 +387,7 @@ class AdminController extends Controller
             ->latest()
             ->paginate(20);
 
-        $seo = ['title' => 'Manage Sellers & Requests | Admin | VardanStore', 'robots' => 'noindex,nofollow'];
+        $seo = ['title' => 'Manage Sellers & Requests | Admin | VardanShop', 'robots' => 'noindex,nofollow'];
         return view('admin.wholesalers', compact('pendingSellers', 'wholesalers', 'seo'));
     }
 
@@ -405,7 +399,10 @@ class AdminController extends Controller
             'phone' => ['required', 'string', 'max:25', 'unique:users,phone'],
             'company_name' => ['required', 'string', 'max:150'],
             'gst_number' => ['nullable', 'string', 'max:25'],
+            'address' => ['required', 'string', 'max:500'],
             'city' => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'pincode' => ['required', 'string', 'max:15'],
             'password' => ['required', 'string', Password::min(8)],
         ]);
 
@@ -415,7 +412,10 @@ class AdminController extends Controller
             'phone' => $data['phone'],
             'company_name' => $data['company_name'],
             'gst_number' => !empty($data['gst_number']) ? strtoupper(trim($data['gst_number'])) : null,
+            'address' => $data['address'],
             'city' => $data['city'],
+            'district' => $data['district'],
+            'pincode' => $data['pincode'],
             'role' => 'seller',
             'seller_status' => 'approved',
             'password' => Hash::make($data['password']),
@@ -521,7 +521,11 @@ class AdminController extends Controller
             'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:25'],
             'company_name' => ['nullable', 'string', 'max:150'],
+            'gst_number' => ['nullable', 'string', 'max:25'],
+            'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'pincode' => ['nullable', 'string', 'max:15'],
             'role' => ['required', 'in:seller,consumer,admin'],
             'password' => ['required', 'string', Password::min(8)],
         ]);
@@ -531,8 +535,13 @@ class AdminController extends Controller
             'email' => $data['email'],
             'phone' => $data['phone'],
             'company_name' => $data['company_name'] ?? null,
+            'gst_number' => !empty($data['gst_number']) ? strtoupper(trim($data['gst_number'])) : null,
+            'address' => $data['address'] ?? null,
             'city' => $data['city'] ?? null,
+            'district' => $data['district'] ?? null,
+            'pincode' => $data['pincode'] ?? null,
             'role' => $data['role'],
+            'seller_status' => $data['role'] === 'seller' ? 'approved' : null,
             'password' => Hash::make($data['password']),
             'is_active' => true,
             'email_verified_at' => now(),
@@ -579,9 +588,13 @@ class AdminController extends Controller
     public function updateOrderStatus(Request $request, Order $order): RedirectResponse
     {
         $data = $request->validate([
-            'order_status' => ['required', 'in:pending,confirmed,dispatched,completed,cancelled'],
+            'order_status' => ['required', 'in:pending,confirmed,dispatched,delivered,completed,cancelled'],
             'payment_status' => ['required', 'in:pending,paid'],
         ]);
+
+        if (in_array($data['order_status'], ['delivered', 'completed'], true) && !$order->delivered_at) {
+            $data['delivered_at'] = now();
+        }
 
         $order->update($data);
         return back()->with('success', "Order {$order->order_number} updated.");
