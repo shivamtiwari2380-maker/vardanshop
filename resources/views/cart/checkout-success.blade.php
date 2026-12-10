@@ -21,6 +21,7 @@
                             Order Date: {{ $ord->created_at?->format('d M Y, h:i A') }} &bull;
                             Qty: {{ $ord->quantity }}
                             @if($ord->selected_size) &bull; Size: {{ strtoupper($ord->selected_size) }} @endif
+                            @if($ord->selected_color) &bull; Color: {{ $ord->selected_color }} @endif
                         </span>
                     </div>
                     <div class="text-right">

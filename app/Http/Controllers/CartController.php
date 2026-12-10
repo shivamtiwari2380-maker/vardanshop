@@ -112,6 +112,7 @@ class CartController extends Controller
                     'city' => $data['district'],
                     'address_type' => $addrType,
                     'selected_size' => $item->selected_size,
+                    'selected_color' => $item->selected_color,
                     'notes' => $data['notes'] ?? null,
                     'quantity' => $item->quantity,
                     'unit_price' => $unitPrice,
@@ -209,12 +210,17 @@ class CartController extends Controller
         $rawSize = $request->input('selected_size');
         $selectedSize = is_string($rawSize) && trim($rawSize) !== '' ? trim($rawSize) : ($availableSizes[0] ?? null);
 
+        $availableColors = $product->availableColors();
+        $rawColor = $request->input('selected_color');
+        $selectedColor = is_string($rawColor) && trim($rawColor) !== '' ? trim($rawColor) : ($availableColors[0] ?? null);
+
         $user = $request->user();
 
         if ($user) {
             $item = CartItem::where('user_id', $user->id)
                 ->where('product_id', $product->id)
                 ->where('selected_size', $selectedSize)
+                ->where('selected_color', $selectedColor)
                 ->first();
             if ($item) {
                 $item->update(['quantity' => $item->quantity + $qty]);
@@ -224,6 +230,7 @@ class CartController extends Controller
                     'product_id' => $product->id,
                     'quantity' => $qty,
                     'selected_size' => $selectedSize,
+                    'selected_color' => $selectedColor,
                 ]);
             }
         } else {
@@ -232,6 +239,7 @@ class CartController extends Controller
                 ->where('session_id', $guestKey)
                 ->where('product_id', $product->id)
                 ->where('selected_size', $selectedSize)
+                ->where('selected_color', $selectedColor)
                 ->first();
 
             if ($item) {
@@ -242,6 +250,7 @@ class CartController extends Controller
                     'product_id' => $product->id,
                     'quantity' => $qty,
                     'selected_size' => $selectedSize,
+                    'selected_color' => $selectedColor,
                 ]);
             }
         }

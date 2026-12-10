@@ -225,6 +225,19 @@
                                         <div>
                                             <a href="{{ route('products.show', $item) }}" class="font-bold text-slate-900 hover:text-pink-600">{{ Str::limit($item->title, 40) }}</a>
                                             <span class="block text-xs text-slate-500">{{ $item->category?->name }} &rsaquo; {{ $item->subcategory?->name }}</span>
+                                            @if($item->color || $item->material || !empty($item->sizes))
+                                                <div class="flex flex-wrap gap-1 mt-1 text-[10px]">
+                                                    @if(!empty($item->sizes))
+                                                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-slate-700 font-semibold">Sizes: {{ implode(', ', $item->sizes) }}</span>
+                                                    @endif
+                                                    @if($item->color)
+                                                        <span class="px-1.5 py-0.5 rounded bg-pink-50 text-[#7A003C] border border-pink-200 font-semibold">Color: {{ $item->color }}</span>
+                                                    @endif
+                                                    @if($item->material)
+                                                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-slate-700 font-semibold">{{ $item->material }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
@@ -272,7 +285,11 @@
                         <strong class="text-slate-900">{{ $ord->order_number }}</strong>
                         <span class="text-[11px] text-slate-500">Order Date: <strong>{{ $ord->created_at?->format('d M Y, h:i A') }}</strong></span>
                     </div>
-                    <p class="text-slate-800 font-semibold">{{ Str::limit($ord->product?->title, 50) }} (&times;{{ $ord->quantity }}) @if($ord->selected_size) &bull; Size: {{ strtoupper($ord->selected_size) }} @endif</p>
+                    <p class="text-slate-800 font-semibold">
+                        {{ Str::limit($ord->product?->title, 50) }} (&times;{{ $ord->quantity }})
+                        @if($ord->selected_size) &bull; Size: {{ strtoupper($ord->selected_size) }} @endif
+                        @if($ord->selected_color || $ord->product?->color) &bull; Color: {{ $ord->selected_color ?: $ord->product?->color }} @endif
+                    </p>
                     <p class="text-slate-600">
                         Buyer: <strong>{{ $ord->buyer_name }}</strong> ({{ $ord->buyer_phone }}) &bull;
                         Total: <strong>&#8377;{{ number_format((float) $ord->total_amount, 2) }}</strong> &bull;
@@ -318,6 +335,9 @@
                         <strong class="text-slate-900">{{ $ord->order_number }}</strong> — {{ Str::limit($ord->product?->title, 40) }}
                         @if($ord->selected_size)
                             <span class="px-2 py-0.5 rounded bg-pink-50 text-[#7A003C] border border-pink-200 font-bold uppercase text-[10px]">Size: {{ $ord->selected_size }}</span>
+                        @endif
+                        @if($ord->selected_color)
+                            <span class="px-2 py-0.5 rounded bg-gray-100 text-slate-800 border border-gray-200 font-bold text-[10px]">Color: {{ $ord->selected_color }}</span>
                         @endif
                     </div>
                     <p class="text-slate-500 mt-0.5">

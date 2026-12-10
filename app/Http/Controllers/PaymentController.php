@@ -47,6 +47,7 @@ extends Controller
             'district' => ['required', 'string', 'max:100'],
             'address_type' => ['nullable', 'in:home,work,office'],
             'selected_size' => ['nullable', 'string', 'max:20'],
+            'selected_color' => ['nullable', 'string', 'max:60'],
             'quantity' => ['required', 'integer', 'min:1', "max:{$maxQty}"],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -96,6 +97,7 @@ extends Controller
                 'city' => $data['district'],
                 'address_type' => $data['address_type'] ?? ($user?->address_type ?: 'home'),
                 'selected_size' => $data['selected_size'] ?? null,
+                'selected_color' => $data['selected_color'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'quantity' => $data['quantity'],
                 'unit_price' => $unitPrice,
@@ -248,6 +250,7 @@ extends Controller
                     'city' => $data['district'],
                     'address_type' => $addrType,
                     'selected_size' => $item->selected_size,
+                    'selected_color' => $item->selected_color,
                     'notes' => $cartNotes,
                     'quantity' => $item->quantity,
                     'unit_price' => $unitPrice,

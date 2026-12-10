@@ -30,13 +30,19 @@ class BuyController extends Controller
             ? $requestedSize
             : ($availableSizes[0] ?? $requestedSize);
 
+        $availableColors = $product->availableColors();
+        $requestedColor = $request->query('color') ? trim((string) $request->query('color')) : null;
+        $selectedColor = $requestedColor && in_array($requestedColor, $availableColors, true)
+            ? $requestedColor
+            : ($availableColors[0] ?? $requestedColor);
+
         $seo = [
             'title' => "Checkout - {$product->title} | VardanShop",
             'description' => "Enter delivery address and complete order for {$product->title}.",
             'robots' => 'noindex,nofollow',
         ];
 
-        return view('orders.buy', compact('product', 'user', 'defaultQty', 'selectedSize', 'seo'));
+        return view('orders.buy', compact('product', 'user', 'defaultQty', 'selectedSize', 'selectedColor', 'seo'));
     }
 
     public function store(Request $request, Product $product): RedirectResponse
@@ -62,6 +68,7 @@ class BuyController extends Controller
             'district' => ['required', 'string', 'max:100'],
             'address_type' => ['nullable', 'in:home,work,office'],
             'selected_size' => ['nullable', 'string', 'max:20'],
+            'selected_color' => ['nullable', 'string', 'max:60'],
             'quantity' => ['required', 'integer', 'min:1', "max:{$maxQty}"],
             'payment_method' => ['required', 'in:online,cod'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -97,6 +104,7 @@ class BuyController extends Controller
                 'city' => $data['district'],
                 'address_type' => $data['address_type'] ?? ($request->user()?->address_type ?: 'home'),
                 'selected_size' => $data['selected_size'] ?? null,
+                'selected_color' => $data['selected_color'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'quantity' => $data['quantity'],
                 'unit_price' => $unitPrice,

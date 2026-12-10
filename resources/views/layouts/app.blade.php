@@ -233,8 +233,8 @@
                 </div>
                 <p class="text-sm text-slate-300 max-w-sm">{{ $siteTagline }}. Shop directly from verified brands and authorized sellers with secure Razorpay checkout.</p>
                 <div class="flex items-center gap-5 mt-4">
-                    <a href="https://wa.me/9004061164" class="text-3xl hover:text-pink-300 transition"><i class="fa-brands fa-whatsapp"></i></a>
-                    <a href="tel:9004061164" class="text-2xl hover:text-pink-300 transition"><i class="fa-solid fa-phone"></i></a>
+                    <a href="https://wa.me/919004061164" class="text-3xl hover:text-pink-300 transition"><i class="fa-brands fa-whatsapp"></i></a>
+                    <a href="tel:919004061164" class="text-2xl hover:text-pink-300 transition"><i class="fa-solid fa-phone"></i></a>
                     <a href="mailto:vardanfintech@gmail.com" class="text-2xl hover:text-pink-300 transition"><i class="fa-regular fa-envelope"></i></a>
                 </div>
             </div>

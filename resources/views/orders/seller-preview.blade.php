@@ -35,9 +35,67 @@
                         @if($order->selected_size)
                             <span class="px-2 py-0.5 rounded bg-pink-50 border border-pink-200 font-bold text-[#7A003C] uppercase">Size: {{ $order->selected_size }}</span>
                         @endif
+                        @if($order->selected_color || $p?->color)
+                            <span class="px-2 py-0.5 rounded bg-pink-50 border border-pink-200 font-bold text-[#7A003C]">Color: {{ $order->selected_color ?: $p?->color }}</span>
+                        @endif
                     </div>
                 </div>
             </div>
+
+            {{-- Clothes & Product Specifications Uploaded by Seller --}}
+            @php
+                $pSizes = is_array($p?->sizes) ? array_values(array_filter($p->sizes)) : [];
+                $hasClothesSpecs = !empty($pSizes) || $order->selected_color || $p?->color || $p?->material || $p?->sleeve_pattern || $p?->fit_shape || $p?->highlights;
+            @endphp
+            @if($hasClothesSpecs)
+                <div class="p-4 rounded-xl bg-pink-50/40 border border-pink-200 text-xs space-y-2.5">
+                    <h3 class="font-extrabold text-[#7A003C] uppercase">Clothes &amp; Product Details</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        @if($order->selected_size || !empty($pSizes))
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">{{ $order->selected_size ? 'Ordered Size' : 'Available Sizes' }}</span>
+                                <strong class="text-[#7A003C] uppercase">{{ $order->selected_size ?: implode(', ', $pSizes) }}</strong>
+                            </div>
+                        @endif
+                        @if($order->selected_color || $p?->color)
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">{{ $order->selected_color ? 'Ordered Color' : 'Available Colors' }}</span>
+                                <strong class="text-[#7A003C]">{{ $order->selected_color ?: $p?->color }}</strong>
+                            </div>
+                        @endif
+                        @if($p?->material)
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">Fabric / Material</span>
+                                <strong class="text-slate-900">{{ $p->material }}</strong>
+                            </div>
+                        @endif
+                        @if($p?->sleeve_pattern)
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">Sleeve / Pattern</span>
+                                <strong class="text-slate-900">{{ $p->sleeve_pattern }}</strong>
+                            </div>
+                        @endif
+                        @if($p?->fit_shape)
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">Fit / Shape</span>
+                                <strong class="text-slate-900">{{ $p->fit_shape }}</strong>
+                            </div>
+                        @endif
+                        @if($p)
+                            <div class="p-2 rounded-lg bg-white border border-gray-200">
+                                <span class="text-slate-500 block text-[10px]">Return Policy</span>
+                                <strong class="text-slate-900">{{ $p->returnPolicyLabel() }}</strong>
+                            </div>
+                        @endif
+                    </div>
+                    @if($p?->highlights)
+                        <div class="pt-1 text-slate-700">
+                            <span class="font-bold text-[#7A003C] block">Highlights:</span>
+                            <p class="whitespace-pre-line">{{ $p->highlights }}</p>
+                        </div>
+                    @endif
+                </div>
+            @endif
 
             {{-- Price & GST Summary --}}
             <div class="p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-2">

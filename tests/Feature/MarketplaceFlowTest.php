@@ -1085,4 +1085,92 @@ class MarketplaceFlowTest extends TestCase
         $this->assertStringContainsString('Shop 18, Gandhi Market', $product->exact_address);
         $this->assertStringContainsString('PIN 208001', $product->exact_address);
     }
+
+    public function test_seller_uploads_clothes_with_colors_and_all_details_appear_in_seller_preview(): void
+    {
+        Mail::fake();
+
+        $seller = User::where('email', 'seller@infobazaar.test')->firstOrFail();
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $category = Category::where('slug', 'garments-apparel')->first()
+            ?: Category::where('slug', '!=', 'real-estate')->firstOrFail();
+        $subcategory = Subcategory::where('category_id', $category->id)->firstOrFail();
+
+        // Seller create form shows Available Colors options + Custom color box
+        $this->actingAs($seller)->get(route('seller.listings.create'))
+            ->assertOk()
+            ->assertSee('Available Colors')
+            ->assertSee('Navy Blue')
+            ->assertSee('Black')
+            ->assertSee('Other / Custom Color');
+
+        // Seller uploads clothes with multiple colors + material + pattern + fit
+        $this->actingAs($seller)->post(route('seller.listings.store'), [
+            'category_id' => $category->id,
+            'subcategory_id' => $subcategory->id,
+            'title' => 'Linen Formal Shirt Collection',
+            'company_name' => 'Agarwal Trade & Properties',
+            'listing_type' => 'retail',
+            'public_summary' => 'Breathable linen shirt in multiple colors and sizes.',
+            'sizes' => ['M', 'L', 'XL'],
+            'colors' => ['Navy Blue', 'Black'],
+            'color' => 'Olive Green',
+            'material' => '100% Pure Linen',
+            'sleeve_pattern' => 'Full Sleeve Solid',
+            'fit_shape' => 'Slim Fit',
+            'price' => 1199,
+            'stock_quantity' => 20,
+            'delivery_days' => 4,
+            'return_days' => 7,
+            'availability_status' => 'available',
+        ])->assertRedirect(route('seller.dashboard'));
+
+        $product = Product::where('title', 'Linen Formal Shirt Collection')->firstOrFail();
+        $this->assertEquals('Navy Blue, Black, Olive Green', $product->color);
+
+        // Seller dashboard listing preview displays color and clothes specs
+        $this->actingAs($seller)->get(route('seller.dashboard'))
+            ->assertOk()
+            ->assertSee('Navy Blue, Black, Olive Green')
+            ->assertSee('100% Pure Linen');
+
+        $product->update(['status' => 'approved']);
+        $this->post(route('logout'));
+
+        // Product page lets buyer choose color & size
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Select Color')
+            ->assertSee('Olive Green');
+
+        // Buyer places order with chosen Size & Color
+        $this->actingAs($consumer)->post(route('buy.store', $product), [
+            'buyer_name' => 'Rohan Buyer',
+            'buyer_phone' => '9876543219',
+            'house_no' => 'Flat 12',
+            'road_area' => 'Sector 62',
+            'pincode' => '201309',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'address_type' => 'home',
+            'selected_size' => 'L',
+            'selected_color' => 'Olive Green',
+            'quantity' => 1,
+            'payment_method' => 'cod',
+        ])->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $this->assertEquals('L', $order->selected_size);
+        $this->assertEquals('Olive Green', $order->selected_color);
+        $this->post(route('logout'));
+
+        // Seller Order Preview displays selected color + full clothes details!
+        $this->actingAs($seller)->get(route('seller.orders.preview', $order->order_number))
+            ->assertOk()
+            ->assertSee('Clothes &amp; Product Details', false)
+            ->assertSee('Olive Green')
+            ->assertSee('100% Pure Linen')
+            ->assertSee('Full Sleeve Solid')
+            ->assertSee('Slim Fit');
+    }
 }

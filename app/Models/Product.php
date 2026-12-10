@@ -141,6 +141,50 @@ class Product extends Model
         return $this->company_name ?: ($this->user?->company_name ?: ($this->user?->name ?: 'VardanShop Partner'));
     }
 
+    /**
+     * Return trimmed list of seller-provided color options for this product.
+     *
+     * @return array<int, string>
+     */
+    public function availableColors(): array
+    {
+        $raw = (string) ($this->color ?? '');
+        if (trim($raw) === '') {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(
+            fn ($item) => trim($item),
+            preg_split('/[,\/|]+/', $raw) ?: []
+        ))));
+    }
+
+    /**
+     * Map color names to swatch hex codes for consistent UI previews.
+     *
+     * @return array<string, string>
+     */
+    public static function presetColors(): array
+    {
+        return [
+            'Black' => '#111827',
+            'White' => '#FFFFFF',
+            'Navy Blue' => '#1E3A8A',
+            'Royal Blue' => '#2563EB',
+            'Sky Blue' => '#38BDF8',
+            'Red' => '#DC2626',
+            'Maroon' => '#7A003C',
+            'Pink' => '#EC4899',
+            'Green' => '#16A34A',
+            'Yellow' => '#EAB308',
+            'Orange' => '#F97316',
+            'Purple' => '#9333EA',
+            'Grey' => '#6B7280',
+            'Brown' => '#92400E',
+            'Beige' => '#D6C7A9',
+        ];
+    }
+
     public function discountPercent(): int
     {
         $price = (float) ($this->price ?? 0);

@@ -13,6 +13,7 @@ class CartItem extends Model
         'product_id',
         'quantity',
         'selected_size',
+        'selected_color',
     ];
 
     protected function casts(): array

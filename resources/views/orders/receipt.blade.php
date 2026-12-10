@@ -15,7 +15,9 @@
         'Order No: ' . $order->order_number,
         'Order Date: ' . ($order->created_at?->format('d M Y, h:i A') ?? ''),
         'Delivered Date: ' . (($order->delivered_at ?? $order->updated_at)?->format('d M Y, h:i A') ?? ''),
-        'Product: ' . ($p?->title ?? 'Product') . ($order->selected_size ? ' (Size: ' . strtoupper($order->selected_size) . ')' : ''),
+        'Product: ' . ($p?->title ?? 'Product')
+            . ($order->selected_size ? ' (Size: ' . strtoupper($order->selected_size) . ')' : '')
+            . ($order->selected_color ? ' (Color: ' . $order->selected_color . ')' : ''),
         'Qty: ' . $order->quantity,
         'Taxable Price: Rs. ' . number_format($gst['taxable'], 2),
         'GST (' . $gst['rate'] . '%): Rs. ' . number_format($gst['total_gst'], 2),
@@ -75,6 +77,12 @@
                     <div class="flex justify-between">
                         <span class="text-slate-500">Selected Size</span>
                         <strong class="uppercase">{{ $order->selected_size }}</strong>
+                    </div>
+                @endif
+                @if($order->selected_color)
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Selected Color</span>
+                        <strong>{{ $order->selected_color }}</strong>
                     </div>
                 @endif
                 <div class="flex justify-between">
@@ -170,6 +178,9 @@
                                 <strong class="text-slate-900">{{ $p?->title }}</strong>
                                 @if($order->selected_size)
                                     <span class="block text-[11px] text-pink-600 font-bold uppercase">Size: {{ $order->selected_size }}</span>
+                                @endif
+                                @if($order->selected_color)
+                                    <span class="block text-[11px] text-slate-600 font-bold">Color: {{ $order->selected_color }}</span>
                                 @endif
                             </td>
                             <td class="px-3 py-3 text-center font-bold">{{ $order->quantity }}</td>

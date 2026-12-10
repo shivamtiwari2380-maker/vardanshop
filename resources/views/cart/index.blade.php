@@ -30,11 +30,18 @@
                                 <h2 class="font-bold text-slate-900 text-sm sm:text-base truncate">
                                     <a href="{{ route('products.show', $p) }}" class="hover:text-pink-600">{{ $p->title }}</a>
                                 </h2>
-                                @if($item->selected_size)
-                                    <span class="inline-block mt-1 px-2 py-0.5 rounded bg-pink-50 text-[#7A003C] border border-pink-200 text-[11px] font-bold uppercase">
-                                        Size: {{ $item->selected_size }}
-                                    </span>
-                                @endif
+                                <div class="flex flex-wrap gap-1.5 mt-1">
+                                    @if($item->selected_size)
+                                        <span class="inline-block px-2 py-0.5 rounded bg-pink-50 text-[#7A003C] border border-pink-200 text-[11px] font-bold uppercase">
+                                            Size: {{ $item->selected_size }}
+                                        </span>
+                                    @endif
+                                    @if($item->selected_color)
+                                        <span class="inline-block px-2 py-0.5 rounded bg-gray-100 text-slate-800 border border-gray-200 text-[11px] font-bold">
+                                            Color: {{ $item->selected_color }}
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="flex items-baseline gap-2 mt-1">
                                     <span class="text-base font-extrabold text-[#7A003C]">&#8377;{{ number_format((float) $p->price * $item->quantity, 0) }}</span>
                                     @if($p->old_price && $p->old_price > $p->price)
@@ -52,7 +59,7 @@
                                     <button type="submit" name="quantity" value="{{ $item->quantity + 1 }}" class="w-7 h-7 rounded-lg border border-gray-300 font-bold text-[#7A003C] hover:bg-pink-500 hover:text-white">+</button>
                                 </form>
 
-                                <a href="{{ route('buy.show', $p) }}?qty={{ $item->quantity }}{{ $item->selected_size ? '&size=' . urlencode($item->selected_size) : '' }}" class="px-3.5 py-2 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white text-xs font-bold transition">
+                                <a href="{{ route('buy.show', $p) }}?qty={{ $item->quantity }}{{ $item->selected_size ? '&size=' . urlencode($item->selected_size) : '' }}{{ $item->selected_color ? '&color=' . urlencode($item->selected_color) : '' }}" class="px-3.5 py-2 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white text-xs font-bold transition">
                                     Buy Now
                                 </a>
 

@@ -38,6 +38,9 @@
                                     @if($item->selected_size)
                                         <span class="px-1.5 py-0.5 rounded bg-pink-100 text-[#7A003C] font-bold uppercase text-[10px]">Size: {{ $item->selected_size }}</span>
                                     @endif
+                                    @if($item->selected_color)
+                                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-slate-800 border border-gray-200 font-bold text-[10px]">Color: {{ $item->selected_color }}</span>
+                                    @endif
                                 </div>
                             </div>
                             <div class="text-right shrink-0">

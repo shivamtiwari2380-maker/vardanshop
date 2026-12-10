@@ -141,6 +141,7 @@ class SellerListingController extends Controller
         $stockQty = isset($data['stock_quantity']) ? (int) $data['stock_quantity'] : null;
         $isAvailable = $data['availability_status'] !== 'out_of_stock' && ($stockQty === null || $stockQty > 0);
         $sizes = array_values(array_filter($data['sizes'] ?? []));
+        $resolvedColor = $this->resolveProductColor($data);
 
         $slug = Str::slug($data['title']) . '-' . strtolower(Str::random(5));
 
@@ -158,7 +159,7 @@ class SellerListingController extends Controller
             'highlights' => $data['highlights'] ?? null,
             'sizes' => !empty($sizes) ? $sizes : null,
             'material' => $data['material'] ?? null,
-            'color' => $data['color'] ?? null,
+            'color' => $resolvedColor,
             'sleeve_pattern' => $data['sleeve_pattern'] ?? null,
             'fit_shape' => $data['fit_shape'] ?? null,
             'price' => $data['price'],
@@ -267,6 +268,7 @@ class SellerListingController extends Controller
         $stockQty = isset($data['stock_quantity']) ? (int) $data['stock_quantity'] : $product->stock_quantity;
         $isAvailable = $data['availability_status'] !== 'out_of_stock' && ($stockQty === null || $stockQty > 0);
         $sizes = array_values(array_filter($data['sizes'] ?? []));
+        $resolvedColor = $this->resolveProductColor($data);
 
         $product->update([
             'user_id' => $ownerId,
@@ -281,7 +283,7 @@ class SellerListingController extends Controller
             'highlights' => $data['highlights'] ?? $product->highlights,
             'sizes' => !empty($sizes) ? $sizes : $product->sizes,
             'material' => $data['material'] ?? $product->material,
-            'color' => $data['color'] ?? $product->color,
+            'color' => $resolvedColor ?? $product->color,
             'sleeve_pattern' => $data['sleeve_pattern'] ?? $product->sleeve_pattern,
             'fit_shape' => $data['fit_shape'] ?? $product->fit_shape,
             'price' => $data['price'],
@@ -344,7 +346,9 @@ class SellerListingController extends Controller
             'sizes' => ['nullable', 'array'],
             'sizes.*' => ['in:S,M,L,XL,XXL'],
             'material' => ['nullable', 'string', 'max:100'],
-            'color' => ['nullable', 'string', 'max:80'],
+            'colors' => ['nullable', 'array'],
+            'colors.*' => ['string', 'max:50'],
+            'color' => ['nullable', 'string', 'max:255'],
             'sleeve_pattern' => ['nullable', 'string', 'max:100'],
             'fit_shape' => ['nullable', 'string', 'max:80'],
             'price' => ['required', 'numeric', 'min:1', 'max:9999999999'],
@@ -370,5 +374,18 @@ class SellerListingController extends Controller
             'meta_description' => ['nullable', 'string', 'max:300'],
             'meta_keywords' => ['nullable', 'string', 'max:255'],
         ]);
+    }
+
+    private function resolveProductColor(array $data): ?string
+    {
+        $selected = array_values(array_filter(array_map('trim', $data['colors'] ?? [])));
+        $customRaw = trim((string) ($data['color'] ?? ''));
+        $customParts = $customRaw !== ''
+            ? array_values(array_filter(array_map('trim', preg_split('/[,\/|]+/', $customRaw) ?: [])))
+            : [];
+
+        $merged = array_values(array_unique(array_merge($selected, $customParts)));
+
+        return !empty($merged) ? mb_substr(implode(', ', $merged), 0, 255) : null;
     }
 }

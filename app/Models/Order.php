@@ -26,6 +26,7 @@ class Order extends Model
         'notes',
         'quantity',
         'selected_size',
+        'selected_color',
         'unit_price',
         'total_amount',
         'discount_amount',

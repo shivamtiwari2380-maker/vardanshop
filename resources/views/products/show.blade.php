@@ -32,6 +32,9 @@
     $qty = $defaultQty ?? 1;
     $availableSizes = is_array($product->sizes) ? array_values(array_filter($product->sizes)) : [];
     $defaultSize = $availableSizes[0] ?? '';
+    $availableColors = $product->availableColors();
+    $defaultColor = $availableColors[0] ?? '';
+    $presetColors = \App\Models\Product::presetColors();
     $angleLabels = ['Front', 'Back', 'Right', 'Left'];
 @endphp
 <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
@@ -99,6 +102,28 @@
                         </div>
                     @endif
 
+                    @if(!empty($availableColors))
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700">Select Color</span>
+                                <span id="detail-color-label" class="text-xs font-extrabold text-pink-600">{{ $defaultColor }}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach($availableColors as $clr)
+                                    @php $clrHex = $presetColors[$clr] ?? null; @endphp
+                                    <button type="button"
+                                            onclick='selectProductColor(@json($clr), this)'
+                                            class="product-color-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold transition {{ $clr === $defaultColor ? 'border-[#7A003C] bg-[#7A003C] text-white' : 'border-gray-300 bg-white text-slate-800 hover:border-pink-500' }}">
+                                        @if($clrHex)
+                                            <span class="w-3 h-3 rounded-full border border-gray-300 shrink-0" style="background-color: {{ $clrHex }};"></span>
+                                        @endif
+                                        <span>{{ $clr }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-slate-700">Select Quantity</span>
                         <div class="flex items-center gap-2">
@@ -113,12 +138,13 @@
                             @csrf
                             <input type="hidden" name="quantity" id="detail-cart-qty" value="{{ $qty }}">
                             <input type="hidden" name="selected_size" id="detail-cart-size" value="{{ $defaultSize }}">
+                            <input type="hidden" name="selected_color" id="detail-cart-color" value="{{ $defaultColor }}">
                             <button type="submit" class="w-full py-3.5 px-4 rounded-xl border-2 border-[#7A003C] text-[#7A003C] hover:bg-pink-500 hover:border-pink-500 hover:text-white font-extrabold text-sm transition flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-cart-plus"></i> Add to Cart
                             </button>
                         </form>
 
-                        <a id="detail-buy-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}"
+                        <a id="detail-buy-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}{{ $defaultColor ? '&color=' . urlencode($defaultColor) : '' }}"
                            data-base-href="{{ route('buy.show', $product) }}"
                            class="w-full py-3.5 px-4 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
                             <i class="fa-solid fa-bolt"></i> Buy Now
@@ -221,7 +247,7 @@
                             </span>
                         </div>
                     </div>
-                    <a id="detail-address-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}"
+                    <a id="detail-address-link" href="{{ route('buy.show', $product) }}?qty={{ $qty }}{{ $defaultSize ? '&size=' . urlencode($defaultSize) : '' }}{{ $defaultColor ? '&color=' . urlencode($defaultColor) : '' }}"
                        data-base-href="{{ route('buy.show', $product) }}"
                        class="text-xs font-bold text-pink-600 hover:underline shrink-0">
                         Enter Delivery Address &rarr;
@@ -401,6 +427,7 @@
     const detailUnitPrice = {{ $unitPrice }};
     const detailOldPrice = {{ $oldPrice }};
     let detailSelectedSize = @json($defaultSize);
+    let detailSelectedColor = @json($defaultColor);
     let detailSelectedQty = {{ $qty }};
 
     function selectProductImage(url, btn) {
@@ -419,9 +446,29 @@
     function syncDetailLinks() {
         const buyLink = document.getElementById('detail-buy-link');
         const addressLink = document.getElementById('detail-address-link');
-        const query = '?qty=' + detailSelectedQty + (detailSelectedSize ? '&size=' + encodeURIComponent(detailSelectedSize) : '');
+        const query = '?qty=' + detailSelectedQty
+            + (detailSelectedSize ? '&size=' + encodeURIComponent(detailSelectedSize) : '')
+            + (detailSelectedColor ? '&color=' + encodeURIComponent(detailSelectedColor) : '');
         if (buyLink) buyLink.setAttribute('href', buyLink.getAttribute('data-base-href') + query);
         if (addressLink) addressLink.setAttribute('href', addressLink.getAttribute('data-base-href') + query);
+    }
+
+    function selectProductColor(color, btn) {
+        detailSelectedColor = color;
+        const colorLabel = document.getElementById('detail-color-label');
+        const colorInput = document.getElementById('detail-cart-color');
+        if (colorLabel) colorLabel.textContent = color;
+        if (colorInput) colorInput.value = color;
+
+        document.querySelectorAll('.product-color-pill').forEach(function (el) {
+            el.classList.remove('border-[#7A003C]', 'bg-[#7A003C]', 'text-white');
+            el.classList.add('border-gray-300', 'bg-white', 'text-slate-800');
+        });
+        if (btn) {
+            btn.classList.remove('border-gray-300', 'bg-white', 'text-slate-800');
+            btn.classList.add('border-[#7A003C]', 'bg-[#7A003C]', 'text-white');
+        }
+        syncDetailLinks();
     }
 
     function selectProductSize(size, btn) {

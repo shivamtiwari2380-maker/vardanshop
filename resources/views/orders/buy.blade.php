@@ -12,6 +12,8 @@
         $ownerName = $product->seller_contact_name ?: ($product->user?->name ?: $product->displayCompanyName());
         $availableSizes = is_array($product->sizes) ? array_values(array_filter($product->sizes)) : [];
         $activeSize = old('selected_size', $selectedSize ?? ($availableSizes[0] ?? ''));
+        $availableColors = $product->availableColors();
+        $activeColor = old('selected_color', $selectedColor ?? ($availableColors[0] ?? ''));
         $defaultAddrType = old('address_type', $user?->address_type ?: 'home');
     @endphp
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -70,6 +72,7 @@
                     {{-- Seller Product Specifications & Details Visible During Checkout --}}
                     @if (
                         $activeSize ||
+                            $activeColor ||
                             $product->material ||
                             $product->color ||
                             $product->sleeve_pattern ||
@@ -77,7 +80,7 @@
                             $product->highlights ||
                             $product->public_summary)
                         <div class="pt-3 border-t border-gray-100 space-y-2.5 text-xs">
-                            @if ($activeSize || $product->material || $product->color || $product->sleeve_pattern || $product->fit_shape)
+                            @if ($activeSize || $activeColor || $product->material || $product->color || $product->sleeve_pattern || $product->fit_shape)
                                 <div class="grid grid-cols-2 gap-2">
                                     @if ($activeSize)
                                         <div class="p-2 rounded-lg bg-pink-50 border border-pink-200">
@@ -86,16 +89,16 @@
                                                 class="text-[#7A003C] uppercase">{{ $activeSize }}</strong>
                                         </div>
                                     @endif
+                                    @if ($activeColor || $product->color)
+                                        <div class="p-2 rounded-lg bg-pink-50 border border-pink-200">
+                                            <span class="text-slate-500 block text-[10px]">{{ $activeColor ? 'Selected Color' : 'Color' }}</span>
+                                            <strong id="left-selected-color-text" class="text-[#7A003C]">{{ $activeColor ?: $product->color }}</strong>
+                                        </div>
+                                    @endif
                                     @if ($product->material)
                                         <div class="p-2 rounded-lg bg-gray-50">
                                             <span class="text-slate-500 block text-[10px]">Fabric / Material</span>
                                             <strong class="text-slate-900">{{ $product->material }}</strong>
-                                        </div>
-                                    @endif
-                                    @if ($product->color)
-                                        <div class="p-2 rounded-lg bg-gray-50">
-                                            <span class="text-slate-500 block text-[10px]">Color</span>
-                                            <strong class="text-slate-900">{{ $product->color }}</strong>
                                         </div>
                                     @endif
                                     @if ($product->sleeve_pattern)
@@ -206,23 +209,42 @@
                                 </div>
                             @endif
 
-                            {{-- Hidden / Selectable Size in Checkout --}}
-                            @if (!empty($availableSizes))
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Confirm Clothes Size
-                                        *</label>
-                                    <select name="selected_size" id="buy_selected_size"
-                                        onchange="const el = document.getElementById('left-selected-size-text'); if(el) el.textContent = this.value;"
-                                        class="w-full sm:w-48 px-3 py-2 text-sm rounded-xl border border-gray-300 font-bold text-[#7A003C] uppercase outline-none focus:border-pink-500">
-                                        @foreach ($availableSizes as $sz)
-                                            <option value="{{ $sz }}" @selected($activeSize === $sz)>Size:
-                                                {{ $sz }}</option>
-                                        @endforeach
-                                    </select>
+                            {{-- Hidden / Selectable Size & Color in Checkout --}}
+                            @if (!empty($availableSizes) || !empty($availableColors))
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    @if (!empty($availableSizes))
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">Confirm Clothes Size *</label>
+                                            <select name="selected_size" id="buy_selected_size"
+                                                onchange="const el = document.getElementById('left-selected-size-text'); if(el) el.textContent = this.value;"
+                                                class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 font-bold text-[#7A003C] uppercase outline-none focus:border-pink-500">
+                                                @foreach ($availableSizes as $sz)
+                                                    <option value="{{ $sz }}" @selected($activeSize === $sz)>Size: {{ $sz }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @else
+                                        <input type="hidden" name="selected_size" id="buy_selected_size" value="{{ $activeSize }}">
+                                    @endif
+
+                                    @if (!empty($availableColors))
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">Confirm Color *</label>
+                                            <select name="selected_color" id="buy_selected_color"
+                                                onchange="const el = document.getElementById('left-selected-color-text'); if(el) el.textContent = this.value;"
+                                                class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 font-bold text-[#7A003C] outline-none focus:border-pink-500">
+                                                @foreach ($availableColors as $clr)
+                                                    <option value="{{ $clr }}" @selected($activeColor === $clr)>Color: {{ $clr }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @else
+                                        <input type="hidden" name="selected_color" id="buy_selected_color" value="{{ $activeColor }}">
+                                    @endif
                                 </div>
                             @else
-                                <input type="hidden" name="selected_size" id="buy_selected_size"
-                                    value="{{ $activeSize }}">
+                                <input type="hidden" name="selected_size" id="buy_selected_size" value="{{ $activeSize }}">
+                                <input type="hidden" name="selected_color" id="buy_selected_color" value="{{ $activeColor }}">
                             @endif
 
                             {{-- Address Type (Home / Work / Office) --}}
@@ -513,10 +535,12 @@
 
             const addrType = document.querySelector('input[name="address_type"]:checked')?.value || 'home';
             const chosenSize = document.getElementById('buy_selected_size')?.value || '';
+            const chosenColor = document.getElementById('buy_selected_color')?.value || '';
             const sizeText = chosenSize ? ` | Size: ${chosenSize.toUpperCase()}` : '';
+            const colorText = chosenColor ? ` | Color: ${chosenColor}` : '';
 
             document.getElementById('summary-address-text').textContent =
-                `[${addrType.toUpperCase()}] ${name} (${phone}) — ${house}, ${road}, ${sub}, ${dist} - ${pin}${sizeText}`;
+                `[${addrType.toUpperCase()}] ${name} (${phone}) — ${house}, ${road}, ${sub}, ${dist} - ${pin}${sizeText}${colorText}`;
 
             updateOrderSummaryPrices();
             document.getElementById('step-1-address').classList.add('hidden');

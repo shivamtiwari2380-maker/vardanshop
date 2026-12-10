@@ -12,6 +12,9 @@
             @if($order->selected_size)
                 <strong>Selected Size:</strong> {{ strtoupper($order->selected_size) }}<br>
             @endif
+            @if($order->selected_color || $order->product?->color)
+                <strong>Color:</strong> {{ $order->selected_color ?: $order->product?->color }}<br>
+            @endif
             <strong>Quantity:</strong> {{ $order->quantity }}<br>
             <strong>Order Total:</strong> ₹{{ number_format((float) $order->total_amount, 2) }}<br>
             <strong>Payment:</strong> {{ strtoupper($order->payment_method) }} ({{ strtoupper($order->payment_status) }})<br>

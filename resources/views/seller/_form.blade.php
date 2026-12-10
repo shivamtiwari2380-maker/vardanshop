@@ -4,6 +4,10 @@
         return [$cat->id => $cat->activeSubcategories->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()];
     });
     $selectedSizes = old('sizes', $product->sizes ?? ['S', 'M', 'L', 'XL']);
+    $presetColors = \App\Models\Product::presetColors();
+    $existingColors = isset($product) ? $product->availableColors() : [];
+    $selectedColors = old('colors', array_values(array_intersect($existingColors, array_keys($presetColors))));
+    $customColorText = old('color', implode(', ', array_diff($existingColors, array_keys($presetColors))));
 @endphp
 
 <div class="space-y-6">
@@ -104,14 +108,27 @@
             </div>
         </div>
 
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Available Colors (Select all in stock)</label>
+            <div class="flex flex-wrap gap-2">
+                @foreach($presetColors as $colorName => $colorHex)
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-gray-50 hover:border-pink-400 cursor-pointer text-xs font-bold text-slate-800">
+                        <input type="checkbox" name="colors[]" value="{{ $colorName }}" @checked(in_array($colorName, $selectedColors, true)) class="rounded text-[#7A003C]">
+                        <span class="w-3.5 h-3.5 rounded-full border border-gray-300 shrink-0" style="background-color: {{ $colorHex }};"></span>
+                        <span>{{ $colorName }}</span>
+                    </label>
+                @endforeach
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Material / Fabric</label>
                 <input type="text" name="material" value="{{ old('material', $product->material ?? '') }}" placeholder="e.g. 100% Pure Cotton" class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300">
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Color</label>
-                <input type="text" name="color" value="{{ old('color', $product->color ?? '') }}" placeholder="e.g. Navy Blue / White" class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Other / Custom Color</label>
+                <input type="text" name="color" value="{{ $customColorText }}" placeholder="e.g. Olive Green, Mustard" class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300">
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Sleeve / Pattern</label>
