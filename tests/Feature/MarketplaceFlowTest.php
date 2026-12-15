@@ -110,14 +110,51 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee('Product Description')
             ->assertSee('Similar Products');
 
-        // Authenticated Buy checkout page displays order item + Address section
+        // Authenticated Buy checkout page displays order item + Address section without COD option
         $buyPage = $this->actingAs($consumer)->get(route('buy.show', $product));
         $buyPage->assertOk()
             ->assertSee($product->title)
             ->assertSee('Verified Seller')
-            ->assertSee('1. Delivery Address');
+            ->assertSee('1. Delivery Address')
+            ->assertDontSee('Cash on Delivery');
 
-        $res = $this->actingAs($consumer)->post(route('buy.store', $product), [
+        // Direct COD submission is blocked (403)
+        $this->actingAs($consumer)->post(route('buy.store', $product), [
+            'buyer_name' => 'Suresh Kumar',
+            'buyer_phone' => '+91-9811122334',
+            'house_no' => 'Plot 21',
+            'road_area' => 'Okhla Phase 3',
+            'pincode' => '110020',
+            'subdistrict' => 'Kalkaji',
+            'district' => 'New Delhi',
+            'quantity' => 2,
+            'payment_method' => 'cod',
+        ])->assertStatus(403);
+
+        // Place paid Razorpay order -> decrements stock & notifies seller, cancel restores stock
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+        $expectedPaise = (int) round((float) $product->price * 2 * 100);
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_stock_001',
+                'amount' => $expectedPaise,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_stock_001' => Http::response([
+                'id' => 'pay_stock_001',
+                'order_id' => 'order_stock_001',
+                'method' => 'upi',
+                'status' => 'captured',
+                'amount' => $expectedPaise,
+                'currency' => 'INR',
+            ], 200),
+        ]);
+
+        $createRes = $this->actingAs($consumer)->postJson(route('payment.createOrder', $product), [
             'buyer_name' => 'Suresh Kumar',
             'buyer_phone' => '+91-9811122334',
             'buyer_email' => 'suresh@example.com',
@@ -127,10 +164,16 @@ class MarketplaceFlowTest extends TestCase
             'subdistrict' => 'Kalkaji',
             'district' => 'New Delhi',
             'quantity' => 2,
-            'payment_method' => 'cod',
-        ]);
+        ])->assertOk();
 
-        $res->assertRedirect();
+        $sig = hash_hmac('sha256', 'order_stock_001|pay_stock_001', 'rzp_test_secret_456');
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $createRes->json('payment_id'),
+            'razorpay_order_id' => 'order_stock_001',
+            'razorpay_payment_id' => 'pay_stock_001',
+            'razorpay_signature' => $sig,
+        ])->assertRedirect();
+
         $order = Order::latest('id')->firstOrFail();
 
         // Stock hit 0 -> automatically Out of Stock
@@ -180,6 +223,7 @@ class MarketplaceFlowTest extends TestCase
                 'method' => 'upi',
                 'status' => 'captured',
                 'amount' => $expectedPaise,
+                'currency' => 'INR',
             ], 200),
         ]);
 
@@ -270,9 +314,11 @@ class MarketplaceFlowTest extends TestCase
                 'razorpay_payment_id' => 'pay_bad_001',
                 'razorpay_signature' => 'invalid_signature',
             ])
-            ->assertRedirect(route('payment.failed', ['payment_id' => $payment->id]));
+            ->assertRedirect(route('payment.pending', ['payment_id' => $payment->id]))
+            ->assertSessionHas('error');
 
-        $this->assertEquals('failed', $payment->fresh()->status);
+        $this->assertEquals('pending', $payment->fresh()->status);
+        $this->assertEquals('pending', $order->fresh()->payment_status);
     }
 
     public function test_razorpay_webhook_verifies_signature_and_updates_payment_status(): void
@@ -318,6 +364,7 @@ class MarketplaceFlowTest extends TestCase
                         'order_id' => 'order_wh_001',
                         'method' => 'card',
                         'amount' => (int) round((float) $product->price * 100),
+                        'currency' => 'INR',
                         'status' => 'captured',
                     ],
                 ],
@@ -329,6 +376,21 @@ class MarketplaceFlowTest extends TestCase
         ])->assertStatus(403);
 
         $validSig = hash_hmac('sha256', $payload, 'whsec_test_789');
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+        Http::fake([
+            'https://api.razorpay.com/v1/payments/pay_wh_999' => Http::response([
+                'id' => 'pay_wh_999',
+                'order_id' => 'order_wh_001',
+                'method' => 'card',
+                'amount' => (int) round((float) $product->price * 100),
+                'currency' => 'INR',
+                'status' => 'captured',
+            ], 200),
+        ]);
+
         $this->call(
             'POST',
             route('razorpay.webhook'),
@@ -586,7 +648,29 @@ class MarketplaceFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Size: XL');
 
-        $this->actingAs($consumer)->post(route('buy.store', $shirt), [
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+        $shirtPaise = (int) round((float) $shirt->price * 100);
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_shirt_001',
+                'amount' => $shirtPaise,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_shirt_001' => Http::response([
+                'id' => 'pay_shirt_001',
+                'order_id' => 'order_shirt_001',
+                'method' => 'upi',
+                'status' => 'captured',
+                'amount' => $shirtPaise,
+                'currency' => 'INR',
+            ], 200),
+        ]);
+
+        $shirtCreate = $this->actingAs($consumer)->postJson(route('payment.createOrder', $shirt), [
             'buyer_name' => 'Amit Sharma',
             'buyer_phone' => '9844400004',
             'buyer_email' => 'consumer@infobazaar.test',
@@ -598,7 +682,13 @@ class MarketplaceFlowTest extends TestCase
             'address_type' => 'work',
             'selected_size' => 'XL',
             'quantity' => 1,
-            'payment_method' => 'cod',
+        ])->assertOk();
+
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $shirtCreate->json('payment_id'),
+            'razorpay_order_id' => 'order_shirt_001',
+            'razorpay_payment_id' => 'pay_shirt_001',
+            'razorpay_signature' => hash_hmac('sha256', 'order_shirt_001|pay_shirt_001', 'rzp_test_secret_456'),
         ])->assertRedirect();
 
         $order = Order::where('product_id', $shirt->id)->latest()->firstOrFail();
@@ -811,7 +901,7 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee('Not Returnable');
     }
 
-    public function test_cart_place_order_buys_all_items_together_via_cod_and_razorpay(): void
+    public function test_cart_place_order_buys_all_items_together_via_razorpay(): void
     {
         Mail::fake();
 
@@ -836,49 +926,36 @@ class MarketplaceFlowTest extends TestCase
         $this->actingAs($consumer)->postJson(route('cart.add', $p1), ['quantity' => 2])->assertOk();
         $this->actingAs($consumer)->postJson(route('cart.add', $p2), ['quantity' => 1])->assertOk();
 
-        // Cart index displays combined Place Order button
+        // Cart index displays combined Place Order button without COD text
         $this->actingAs($consumer)->get(route('cart.index'))
             ->assertOk()
             ->assertSee('Place Order')
-            ->assertSee(route('cart.checkout'));
+            ->assertSee(route('cart.checkout'))
+            ->assertDontSee('or COD');
 
-        // Cart checkout page lists both items and combined total
+        // Cart checkout page lists both items and combined total without COD option
         $combinedTotal = round(((float) $p1->price * 2) + (float) $p2->price, 2);
         $this->actingAs($consumer)->get(route('cart.checkout'))
             ->assertOk()
             ->assertSee($p1->title)
             ->assertSee($p2->title)
-            ->assertSee(number_format($combinedTotal, 2));
+            ->assertSee(number_format($combinedTotal, 2))
+            ->assertDontSee('Cash on Delivery');
 
-        // Place combined COD order for all items in cart
+        // Direct COD cart checkout is disabled (403)
         $this->actingAs($consumer)->post(route('cart.placeOrder'), [
             'buyer_name' => 'Amit Sharma',
             'buyer_phone' => '9844400004',
-            'buyer_email' => 'consumer@infobazaar.test',
             'house_no' => 'House 12',
             'road_area' => 'Sector 18',
             'pincode' => '201301',
             'subdistrict' => 'Dadri',
             'district' => 'Noida',
-            'address_type' => 'home',
             'payment_method' => 'cod',
-        ])->assertRedirect(route('cart.checkout.success'));
+        ])->assertStatus(403);
 
-        $this->assertEquals(8, $p1->fresh()->stock_quantity);
-        $this->assertEquals(9, $p2->fresh()->stock_quantity);
-        $this->assertEquals(0, \App\Models\CartItem::where('user_id', $consumer->id)->count());
-
-        $this->actingAs($consumer)->get(route('cart.checkout.success'))
-            ->assertOk()
-            ->assertSee($p1->title)
-            ->assertSee($p2->title);
-
-        // Now add both items again and pay combined amount via Razorpay
-        $this->actingAs($consumer)->postJson(route('cart.add', $p1), ['quantity' => 1])->assertOk();
-        $this->actingAs($consumer)->postJson(route('cart.add', $p2), ['quantity' => 1])->assertOk();
-
-        $rzpTotal = round((float) $p1->price + (float) $p2->price, 2);
-        $rzpPaise = (int) round($rzpTotal * 100);
+        // Pay combined amount for all cart items via Razorpay
+        $rzpPaise = (int) round($combinedTotal * 100);
 
         Http::fake([
             'https://api.razorpay.com/v1/orders' => Http::response([
@@ -893,6 +970,7 @@ class MarketplaceFlowTest extends TestCase
                 'method' => 'upi',
                 'status' => 'captured',
                 'amount' => $rzpPaise,
+                'currency' => 'INR',
             ], 200),
         ]);
 
@@ -927,8 +1005,8 @@ class MarketplaceFlowTest extends TestCase
         $paidBatch = Order::where('user_id', $consumer->id)->where('gateway_payment_id', 'pay_cart_888')->get();
         $this->assertCount(2, $paidBatch);
         $this->assertTrue($paidBatch->every(fn ($o) => $o->payment_status === 'paid' && $o->order_status === 'pending'));
-        $this->assertEquals(7, $p1->fresh()->stock_quantity);
-        $this->assertEquals(8, $p2->fresh()->stock_quantity);
+        $this->assertEquals(8, $p1->fresh()->stock_quantity);
+        $this->assertEquals(9, $p2->fresh()->stock_quantity);
         $this->assertEquals(0, \App\Models\CartItem::where('user_id', $consumer->id)->count());
 
         $this->actingAs($consumer)->get(route('payment.success', ['payment_id' => $paymentId]))
@@ -970,8 +1048,30 @@ class MarketplaceFlowTest extends TestCase
 
         PublicImageUploader::deleteIfUploaded($review->image, 'reviews');
 
-        // 2. Buyer places order -> seller receives email with Preview link; receipt is LOCKED until delivered
-        $this->actingAs($consumer)->post(route('buy.store', $product), [
+        // 2. Buyer places Razorpay order -> seller receives email with Preview link; receipt is LOCKED until delivered
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+        $revPaise = (int) round((float) $product->price * 2 * 100);
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_rev_001',
+                'amount' => $revPaise,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_rev_001' => Http::response([
+                'id' => 'pay_rev_001',
+                'order_id' => 'order_rev_001',
+                'method' => 'upi',
+                'status' => 'captured',
+                'amount' => $revPaise,
+                'currency' => 'INR',
+            ], 200),
+        ]);
+
+        $revCreate = $this->actingAs($consumer)->postJson(route('payment.createOrder', $product), [
             'buyer_name' => 'Amit Buyer',
             'buyer_phone' => '9844400004',
             'buyer_email' => 'consumer@infobazaar.test',
@@ -982,7 +1082,13 @@ class MarketplaceFlowTest extends TestCase
             'district' => 'Noida',
             'address_type' => 'home',
             'quantity' => 2,
-            'payment_method' => 'cod',
+        ])->assertOk();
+
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $revCreate->json('payment_id'),
+            'razorpay_order_id' => 'order_rev_001',
+            'razorpay_payment_id' => 'pay_rev_001',
+            'razorpay_signature' => hash_hmac('sha256', 'order_rev_001|pay_rev_001', 'rzp_test_secret_456'),
         ])->assertRedirect();
 
         $order = Order::latest('id')->firstOrFail();
@@ -1143,8 +1249,30 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee('Select Color')
             ->assertSee('Olive Green');
 
-        // Buyer places order with chosen Size & Color
-        $this->actingAs($consumer)->post(route('buy.store', $product), [
+        // Buyer places Razorpay order with chosen Size & Color
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+        ]);
+        $clrPaise = (int) round((float) $product->price * 100);
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_clr_001',
+                'amount' => $clrPaise,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_clr_001' => Http::response([
+                'id' => 'pay_clr_001',
+                'order_id' => 'order_clr_001',
+                'method' => 'upi',
+                'status' => 'captured',
+                'amount' => $clrPaise,
+                'currency' => 'INR',
+            ], 200),
+        ]);
+
+        $clrCreate = $this->actingAs($consumer)->postJson(route('payment.createOrder', $product), [
             'buyer_name' => 'Rohan Buyer',
             'buyer_phone' => '9876543219',
             'house_no' => 'Flat 12',
@@ -1156,7 +1284,13 @@ class MarketplaceFlowTest extends TestCase
             'selected_size' => 'L',
             'selected_color' => 'Olive Green',
             'quantity' => 1,
-            'payment_method' => 'cod',
+        ])->assertOk();
+
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $clrCreate->json('payment_id'),
+            'razorpay_order_id' => 'order_clr_001',
+            'razorpay_payment_id' => 'pay_clr_001',
+            'razorpay_signature' => hash_hmac('sha256', 'order_clr_001|pay_clr_001', 'rzp_test_secret_456'),
         ])->assertRedirect();
 
         $order = Order::latest('id')->firstOrFail();
@@ -1172,5 +1306,305 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee('100% Pure Linen')
             ->assertSee('Full Sleeve Solid')
             ->assertSee('Slim Fit');
+    }
+
+    public function test_razorpay_security_blocks_amount_tampering_replay_stock_inflation_and_secret_leak(): void
+    {
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+            'services.razorpay.webhook_secret' => 'whsec_xxxxxxxxxxxx',
+        ]);
+
+        $admin = User::where('email', 'admin@infobazaar.test')->firstOrFail();
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $product = Product::approved()->nonRealEstate()->where('price', '>=', 100)->firstOrFail();
+        $product->update(['stock_quantity' => 10, 'is_available' => true, 'availability_status' => 'available']);
+
+        // 1. Admin Settings HTML must never leak saved razorpay_secret in DOM value
+        \App\Models\SiteSetting::setValue('razorpay_secret', 'super_secret_rzp_key', 'payment');
+        $this->actingAs($admin)->get(route('admin.settings'))
+            ->assertOk()
+            ->assertDontSee('super_secret_rzp_key');
+        $this->post(route('logout'));
+
+        // 2. Attacker/AI cannot bypass Razorpay via buy.store (COD is completely disabled -> 403)
+        $this->actingAs($consumer)->post(route('buy.store', $product), [
+            'buyer_name' => 'Attacker',
+            'buyer_phone' => '9999999999',
+            'house_no' => 'H1',
+            'road_area' => 'R1',
+            'pincode' => '201301',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'quantity' => 1,
+            'payment_method' => 'online',
+        ])->assertStatus(403);
+
+        // 3. Cancelling an UNPAID pending Razorpay order must NOT inflate stock!
+        $unpaidOrder = Order::create([
+            'order_number' => 'ORD-UNPAID-1',
+            'product_id' => $product->id,
+            'user_id' => $consumer->id,
+            'buyer_name' => 'Test Buyer',
+            'buyer_phone' => '9999999999',
+            'buyer_email' => 'buyer@example.com',
+            'shipping_address' => 'Test Addr',
+            'city' => 'Noida',
+            'quantity' => 4,
+            'unit_price' => (float) $product->price,
+            'total_amount' => (float) $product->price * 4,
+            'payment_method' => 'razorpay',
+            'payment_status' => 'pending',
+            'order_status' => 'pending',
+        ]);
+        $this->actingAs($consumer)->post(route('orders.cancel', $unpaidOrder->order_number))->assertRedirect();
+        $this->assertEquals(10, $product->fresh()->stock_quantity);
+
+        // 4. Razorpay API amount mismatch (e.g. paid 100 paise for expensive item) -> 403 & marked failed
+        $p1Order = Order::create([
+            'order_number' => 'ORD-TAMPER-1',
+            'product_id' => $product->id,
+            'user_id' => $consumer->id,
+            'buyer_name' => 'Buyer',
+            'buyer_phone' => '9999999999',
+            'buyer_email' => 'buyer@example.com',
+            'shipping_address' => 'Addr',
+            'city' => 'Noida',
+            'quantity' => 1,
+            'unit_price' => (float) $product->price,
+            'total_amount' => (float) $product->price,
+            'payment_method' => 'razorpay',
+            'payment_status' => 'pending',
+            'order_status' => 'pending',
+        ]);
+        $p1 = Payment::create([
+            'user_id' => $consumer->id,
+            'order_id' => $p1Order->id,
+            'razorpay_order_id' => 'order_tamper_01',
+            'amount' => (float) $product->price,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            'https://api.razorpay.com/v1/payments/pay_tamper_01' => Http::response([
+                'id' => 'pay_tamper_01',
+                'order_id' => 'order_tamper_01',
+                'currency' => 'INR',
+                'amount' => 100, // tampered 1 INR instead of product price!
+                'status' => 'captured',
+            ], 200),
+        ]);
+
+        $sigTamper = hash_hmac('sha256', 'order_tamper_01|pay_tamper_01', 'rzp_test_secret_456');
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $p1->id,
+            'razorpay_order_id' => 'order_tamper_01',
+            'razorpay_payment_id' => 'pay_tamper_01',
+            'razorpay_signature' => $sigTamper,
+        ])->assertStatus(403);
+        $this->assertEquals('failed', $p1->fresh()->status);
+
+        // 5. Replaying an already-used razorpay_payment_id on another order -> 403
+        Payment::create([
+            'user_id' => $consumer->id,
+            'order_id' => $p1Order->id,
+            'razorpay_order_id' => 'order_used_01',
+            'razorpay_payment_id' => 'pay_used_01',
+            'amount' => (float) $product->price,
+            'status' => 'success',
+        ]);
+        $pReplay = Payment::create([
+            'user_id' => $consumer->id,
+            'order_id' => $p1Order->id,
+            'razorpay_order_id' => 'order_replay_02',
+            'amount' => (float) $product->price,
+            'status' => 'pending',
+        ]);
+        $sigReplay = hash_hmac('sha256', 'order_replay_02|pay_used_01', 'rzp_test_secret_456');
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $pReplay->id,
+            'razorpay_order_id' => 'order_replay_02',
+            'razorpay_payment_id' => 'pay_used_01',
+            'razorpay_signature' => $sigReplay,
+        ])->assertStatus(403);
+
+        // 6. Placeholder webhook secret (whsec_xxxxxxxxxxxx) is rejected even with matching HMAC
+        $whBody = json_encode(['event' => 'payment.captured']);
+        $whSig = hash_hmac('sha256', $whBody, 'whsec_xxxxxxxxxxxx');
+        $this->call(
+            'POST',
+            route('razorpay.webhook'),
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_RAZORPAY_SIGNATURE' => $whSig],
+            $whBody
+        )->assertStatus(403);
+
+        // 7. Bot/AI flood protection: >= 6 recent unpaid pending payments -> 429 Too Many Attempts
+        for ($i = 0; $i < 6; $i++) {
+            Payment::create([
+                'user_id' => $consumer->id,
+                'order_id' => $p1Order->id,
+                'razorpay_order_id' => 'order_flood_' . $i,
+                'amount' => 100,
+                'status' => 'pending',
+            ]);
+        }
+        $this->actingAs($consumer)->postJson(route('payment.createOrder', $product), [
+            'buyer_name' => 'Bot',
+            'buyer_phone' => '9999999999',
+            'house_no' => 'H1',
+            'road_area' => 'R1',
+            'pincode' => '201301',
+            'subdistrict' => 'Dadri',
+            'district' => 'Noida',
+            'quantity' => 1,
+        ])->assertStatus(429);
+    }
+
+    public function test_razorpay_keeps_payment_pending_on_api_failure_deduplicates_webhook_reconciles_refunds_and_escapes_jsonld(): void
+    {
+        Mail::fake();
+        config([
+            'services.razorpay.key' => 'rzp_test_key_123',
+            'services.razorpay.secret' => 'rzp_test_secret_456',
+            'services.razorpay.webhook_secret' => 'whsec_test_789',
+        ]);
+
+        $consumer = User::where('email', 'consumer@infobazaar.test')->firstOrFail();
+        $product = Product::approved()->nonRealEstate()->where('price', '>=', 100)->firstOrFail();
+        $product->update([
+            'title' => 'Safe Test </script><script>alert(1)</script> Shirt',
+            'stock_quantity' => 10,
+            'is_available' => true,
+            'availability_status' => 'available',
+        ]);
+
+        // 1. JSON-LD XSS escaping uses JSON_HEX_TAG (\u003C)
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertDontSee('</script><script>alert(1)</script>', false);
+
+        // 2. When Razorpay verification API returns 500 or authorized, NEVER mark paid; keep pending & do not deduct stock
+        $expectedPaise = (int) round((float) $product->price * 100);
+        $pendOrder = Order::create([
+            'order_number' => 'ORD-PEND-API1',
+            'product_id' => $product->id,
+            'user_id' => $consumer->id,
+            'buyer_name' => 'Buyer',
+            'buyer_phone' => '9999999999',
+            'buyer_email' => 'buyer@example.com',
+            'shipping_address' => 'Addr',
+            'city' => 'Noida',
+            'quantity' => 2,
+            'unit_price' => (float) $product->price,
+            'total_amount' => (float) $product->price * 2,
+            'payment_method' => 'razorpay',
+            'payment_status' => 'pending',
+            'order_status' => 'pending',
+        ]);
+        $pendPay = Payment::create([
+            'user_id' => $consumer->id,
+            'order_id' => $pendOrder->id,
+            'razorpay_order_id' => 'order_pend_api_1',
+            'amount' => (float) $product->price * 2,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            'https://api.razorpay.com/v1/payments/pay_pend_api_1' => Http::sequence()
+                ->push(['error' => 'upstream error'], 500)
+                ->push([
+                    'id' => 'pay_pend_api_1',
+                    'order_id' => 'order_pend_api_1',
+                    'amount' => $expectedPaise * 2,
+                    'currency' => 'INR',
+                    'status' => 'captured',
+                    'method' => 'upi',
+                ], 200),
+            'https://api.razorpay.com/v1/orders/order_pend_api_1/payments*' => Http::response([
+                'items' => [[
+                    'id' => 'pay_pend_api_1',
+                    'order_id' => 'order_pend_api_1',
+                    'amount' => $expectedPaise * 2,
+                    'currency' => 'INR',
+                    'status' => 'captured',
+                    'method' => 'upi',
+                ]],
+            ], 200),
+            'https://api.razorpay.com/v1/payments/pay_pend_api_1/refund' => Http::response([
+                'id' => 'rfnd_test_001',
+                'payment_id' => 'pay_pend_api_1',
+                'amount' => $expectedPaise * 2,
+                'status' => 'processed',
+            ], 200),
+        ]);
+
+        $sigPend = hash_hmac('sha256', 'order_pend_api_1|pay_pend_api_1', 'rzp_test_secret_456');
+        $this->actingAs($consumer)->post(route('payment.verify'), [
+            'payment_id' => $pendPay->id,
+            'razorpay_order_id' => 'order_pend_api_1',
+            'razorpay_payment_id' => 'pay_pend_api_1',
+            'razorpay_signature' => $sigPend,
+        ])->assertRedirect(route('payment.pending', ['payment_id' => $pendPay->id]));
+
+        $this->assertEquals('pending', $pendPay->fresh()->status);
+        $this->assertEquals('pending', $pendOrder->fresh()->payment_status);
+        $this->assertEquals(10, $product->fresh()->stock_quantity);
+
+        // 3. Payment Reconciliation settles stuck pending payment older than 5 minutes & deducts stock once
+        \Illuminate\Support\Facades\DB::table('payments')->where('id', $pendPay->id)->update([
+            'created_at' => now()->subMinutes(10),
+        ]);
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertEquals('success', $pendPay->fresh()->status);
+        $this->assertEquals('paid', $pendOrder->fresh()->payment_status);
+        $this->assertEquals(8, $product->fresh()->stock_quantity);
+
+        // 4. Duplicate webhook event ID deduplication -> second delivery returns duplicate_ignored
+        $whPayload = json_encode([
+            'event' => 'payment.captured',
+            'payload' => [
+                'payment' => [
+                    'entity' => [
+                        'id' => 'pay_pend_api_1',
+                        'order_id' => 'order_pend_api_1',
+                        'amount' => $expectedPaise * 2,
+                        'currency' => 'INR',
+                        'status' => 'captured',
+                        'method' => 'upi',
+                    ],
+                ],
+            ],
+        ]);
+        $whSig = hash_hmac('sha256', $whPayload, 'whsec_test_789');
+
+        $this->call('POST', route('razorpay.webhook'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_RAZORPAY_SIGNATURE' => $whSig,
+            'HTTP_X_RAZORPAY_EVENT_ID' => 'evt_unique_1001',
+        ], $whPayload)->assertOk()->assertJson(['status' => 'ok']);
+
+        $this->call('POST', route('razorpay.webhook'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_RAZORPAY_SIGNATURE' => $whSig,
+            'HTTP_X_RAZORPAY_EVENT_ID' => 'evt_unique_1001',
+        ], $whPayload)->assertOk()->assertJson(['status' => 'duplicate_ignored']);
+
+        // Stock still 8 (never double deducted!)
+        $this->assertEquals(8, $product->fresh()->stock_quantity);
+
+        // 5. Cancelling a paid online order restores stock and initiates Razorpay refund
+        $this->actingAs($consumer)->post(route('orders.cancel', $pendOrder->order_number))->assertRedirect();
+        $this->assertEquals(10, $product->fresh()->stock_quantity);
+        $this->assertEquals('refunded', $pendOrder->fresh()->payment_status);
+        $this->assertDatabaseHas('payment_refunds', [
+            'order_id' => $pendOrder->id,
+            'razorpay_refund_id' => 'rfnd_test_001',
+            'status' => 'processed',
+        ]);
     }
 }

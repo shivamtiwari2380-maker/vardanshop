@@ -4,10 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Mail\SellerOrderNotificationMail;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentRefund;
 use App\Models\Product;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -47,86 +52,7 @@ class BuyController extends Controller
 
     public function store(Request $request, Product $product): RedirectResponse
     {
-        if ($product->status !== 'approved') {
-            abort(404);
-        }
-
-        if (!$product->inStock()) {
-            return back()->with('error', 'This product is currently out of stock.');
-        }
-
-        $maxQty = $product->stock_quantity && $product->stock_quantity > 0 ? $product->stock_quantity : 100000;
-
-        $data = $request->validate([
-            'buyer_name' => ['required', 'string', 'max:150'],
-            'buyer_phone' => ['required', 'string', 'min:8', 'max:25'],
-            'buyer_email' => ['nullable', 'email', 'max:150'],
-            'house_no' => ['required', 'string', 'max:150'],
-            'road_area' => ['required', 'string', 'max:200'],
-            'pincode' => ['required', 'string', 'min:4', 'max:15'],
-            'subdistrict' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
-            'address_type' => ['nullable', 'in:home,work,office'],
-            'selected_size' => ['nullable', 'string', 'max:20'],
-            'selected_color' => ['nullable', 'string', 'max:60'],
-            'quantity' => ['required', 'integer', 'min:1', "max:{$maxQty}"],
-            'payment_method' => ['required', 'in:online,cod'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $fullAddress = trim("{$data['house_no']}, {$data['road_area']}, {$data['subdistrict']}, {$data['district']} - {$data['pincode']}");
-
-        $order = DB::transaction(function () use ($request, $product, $data, $fullAddress) {
-            $lockedProduct = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
-
-            if (!$lockedProduct->inStock() || ($lockedProduct->stock_quantity !== null && $lockedProduct->stock_quantity < $data['quantity'])) {
-                abort(422, 'Requested quantity exceeds available stock.');
-            }
-
-            $unitPrice = (float) ($lockedProduct->price ?? 0);
-            $oldUnitPrice = (float) ($lockedProduct->old_price && $lockedProduct->old_price > $unitPrice ? $lockedProduct->old_price : $unitPrice);
-            $totalAmount = round($unitPrice * $data['quantity'], 2);
-            $discountAmount = round(($oldUnitPrice - $unitPrice) * $data['quantity'], 2);
-
-            $order = Order::create([
-                'order_number' => 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6)),
-                'product_id' => $lockedProduct->id,
-                'user_id' => $request->user()?->id,
-                'buyer_name' => $data['buyer_name'],
-                'buyer_phone' => $data['buyer_phone'],
-                'buyer_email' => $data['buyer_email'] ?? $request->user()->email,
-                'shipping_address' => $fullAddress,
-                'house_no' => $data['house_no'],
-                'road_area' => $data['road_area'],
-                'pincode' => $data['pincode'],
-                'subdistrict' => $data['subdistrict'],
-                'district' => $data['district'],
-                'city' => $data['district'],
-                'address_type' => $data['address_type'] ?? ($request->user()?->address_type ?: 'home'),
-                'selected_size' => $data['selected_size'] ?? null,
-                'selected_color' => $data['selected_color'] ?? null,
-                'notes' => $data['notes'] ?? null,
-                'quantity' => $data['quantity'],
-                'unit_price' => $unitPrice,
-                'total_amount' => $totalAmount,
-                'discount_amount' => $discountAmount,
-                'payment_method' => $data['payment_method'],
-                'payment_status' => 'pending',
-                'order_status' => 'pending',
-            ]);
-
-            $lockedProduct->decrementStock((int) $data['quantity']);
-
-            return $order;
-        });
-
-        self::notifySeller($order, 'placed');
-
-        $request->session()->put('recent_order_' . $order->order_number, true);
-
-        return redirect()
-            ->route('orders.receipt', $order->order_number)
-            ->with('success', 'Order placed successfully! Order reference: ' . $order->order_number);
+        abort(403, 'Cash on Delivery is disabled. Please pay online via Razorpay.');
     }
 
     public function cancel(Request $request, Order $order): RedirectResponse
@@ -143,18 +69,37 @@ class BuyController extends Controller
             return back()->with('error', 'This order cannot be cancelled.');
         }
 
-        DB::transaction(function () use ($order) {
-            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-            if ($lockedOrder->order_status === 'cancelled') {
-                return;
+        if (!self::cancelOrderAtomically($order, 'Order cancelled')) {
+            return back()->with('error', 'This order cannot be cancelled.');
+        }
+
+        return back()->with('success', "Order {$order->order_number} has been cancelled and seller has been notified.");
+    }
+
+    /**
+     * Cancel a cancellable order atomically under row locks, restore stock if paid,
+     * mark refund_initiated before external HTTP calls, and dispatch refund/notification.
+     */
+    public static function cancelOrderAtomically(Order $order, string $reason = 'Order cancelled'): bool
+    {
+        $refundOrderSnapshot = DB::transaction(function () use ($order) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (!$lockedOrder || in_array($lockedOrder->order_status, ['delivered', 'completed', 'cancelled'], true)) {
+                return false;
             }
 
-            $lockedOrder->update(['order_status' => 'cancelled']);
+            $wasPaidOnline = $lockedOrder->payment_method !== 'cod' && $lockedOrder->payment_status === 'paid';
+            $updates = ['order_status' => 'cancelled'];
+            if ($wasPaidOnline) {
+                $updates['payment_status'] = 'refund_initiated';
+            }
+            $lockedOrder->update($updates);
 
-            // Restore product stock if tracked
-            if ($lockedOrder->product && $lockedOrder->product->stock_quantity !== null) {
+            // Only restore product stock if stock was previously decremented (COD or verified paid order)
+            $stockWasDeducted = $lockedOrder->payment_method === 'cod' || $wasPaidOnline;
+            if ($stockWasDeducted && $lockedOrder->product_id) {
                 $p = Product::whereKey($lockedOrder->product_id)->lockForUpdate()->first();
-                if ($p) {
+                if ($p && $p->stock_quantity !== null) {
                     $p->stock_quantity = $p->stock_quantity + $lockedOrder->quantity;
                     if ($p->stock_quantity > 0) {
                         $p->is_available = true;
@@ -163,11 +108,28 @@ class BuyController extends Controller
                     $p->save();
                 }
             }
+
+            return $wasPaidOnline ? $lockedOrder->fresh() : true;
         });
+
+        if ($refundOrderSnapshot === false) {
+            return false;
+        }
+
+        if ($refundOrderSnapshot instanceof Order) {
+            try {
+                self::processRefundForOrder($refundOrderSnapshot, $reason);
+            } catch (\Throwable $e) {
+                Log::critical('Refund processing failed after atomic order cancellation; awaiting reconciliation recovery', [
+                    'order_id' => $refundOrderSnapshot->id,
+                    'error' => get_class($e),
+                ]);
+            }
+        }
 
         self::notifySeller($order->fresh('product.user'), 'cancelled');
 
-        return back()->with('success', "Order {$order->order_number} has been cancelled and seller has been notified.");
+        return true;
     }
 
     public function sellerOrderPreview(Request $request, Order $order): View
@@ -187,30 +149,95 @@ class BuyController extends Controller
         return view('orders.seller-preview', compact('order', 'seo'));
     }
 
-    public function updateOrderStatus(Request $request, Order $order): RedirectResponse
+    public function updateOrderStatus(Request $request, Order $order): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         if (!$user->isAdmin() && $order->product?->user_id !== $user->id) {
             abort(403, 'Unauthorized to update this order status.');
         }
 
-        if ($order->order_status === 'cancelled') {
-            return back()->with('error', 'Cancelled orders cannot be updated.');
-        }
+        return self::applyValidatedOrderStatusTransition(
+            $request,
+            $order,
+            $user->isAdmin() ? 'Cancelled by admin' : 'Cancelled by seller'
+        );
+    }
 
+    /**
+     * Enforce shared payment, terminal-state, stock, and refund invariants on status transitions
+     * across both admin and seller order status endpoints.
+     */
+    public static function applyValidatedOrderStatusTransition(
+        Request $request,
+        Order $order,
+        string $cancelReason = 'Order cancelled'
+    ): RedirectResponse|JsonResponse {
         $data = $request->validate([
-            'order_status' => ['required', 'in:pending,confirmed,dispatched,delivered'],
+            'order_status' => ['required', 'in:pending,confirmed,dispatched,delivered,completed,cancelled'],
+            'payment_status' => ['nullable', 'in:pending,paid,failed,refund_initiated,refunded,refund_failed'],
         ]);
 
-        $updates = ['order_status' => $data['order_status']];
-        if ($data['order_status'] === 'delivered') {
-            $updates['delivered_at'] = $order->delivered_at ?? now();
-            if ($order->payment_method === 'cod') {
-                $updates['payment_status'] = 'paid';
+        $reject = function (string $field, string $message) use ($request): RedirectResponse|JsonResponse {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message, 'errors' => [$field => [$message]]], 422);
             }
+            return back()->withErrors([$field => $message])->with('error', $message);
+        };
+
+        $txResult = DB::transaction(function () use ($order, $data, $request) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($request->filled('payment_status') && $data['payment_status'] !== $lockedOrder->payment_status) {
+                return [
+                    'error' => ['payment_status', 'Payment status cannot be manually modified; it is controlled exclusively by Razorpay verification and refund workflows.'],
+                ];
+            }
+
+            if ($lockedOrder->order_status === 'cancelled' && $data['order_status'] !== 'cancelled') {
+                return [
+                    'error' => ['order_status', 'Cancelled orders cannot be reopened or fulfilled.'],
+                ];
+            }
+
+            if (in_array($lockedOrder->order_status, ['delivered', 'completed'], true) && $data['order_status'] !== $lockedOrder->order_status) {
+                return [
+                    'error' => ['order_status', 'Delivered or completed orders cannot be reverted or cancelled.'],
+                ];
+            }
+
+            if (in_array($data['order_status'], ['confirmed', 'dispatched', 'delivered', 'completed'], true)
+                && $lockedOrder->payment_status !== 'paid'
+            ) {
+                return [
+                    'error' => ['order_status', 'Unpaid or unverified orders cannot be confirmed, dispatched, or delivered.'],
+                ];
+            }
+
+            if ($data['order_status'] === 'cancelled' && $lockedOrder->order_status !== 'cancelled') {
+                return ['delegate_cancel' => true];
+            }
+
+            $updates = ['order_status' => $data['order_status']];
+            if (in_array($data['order_status'], ['delivered', 'completed'], true) && !$lockedOrder->delivered_at) {
+                $updates['delivered_at'] = now();
+            }
+
+            $lockedOrder->update($updates);
+
+            return ['ok' => true];
+        });
+
+        if (isset($txResult['error'])) {
+            return $reject($txResult['error'][0], $txResult['error'][1]);
         }
 
-        $order->update($updates);
+        if (!empty($txResult['delegate_cancel'])) {
+            self::cancelOrderAtomically($order, $cancelReason);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'ok', 'order_number' => $order->order_number]);
+        }
 
         return back()->with('success', "Order {$order->order_number} status updated to {$order->fresh()->statusLabel()}.");
     }
@@ -252,5 +279,366 @@ class BuyController extends Controller
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    public static function processRefundForOrder(Order $order, string $reason = 'Order cancelled'): void
+    {
+        // Phase 1: Atomically claim the per-order refund lock inside DB without holding locks over network I/O.
+        $claim = DB::transaction(function () use ($order, $reason) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (!$lockedOrder) {
+                return null;
+            }
+
+            $razorpayPaymentId = $lockedOrder->gateway_payment_id;
+            if (!$razorpayPaymentId || !str_starts_with($razorpayPaymentId, 'pay_')) {
+                return null;
+            }
+
+            $payment = Payment::where('razorpay_payment_id', $razorpayPaymentId)->first()
+                ?? Payment::where('order_id', $lockedOrder->id)->whereIn('status', ['success', 'refunded'])->first();
+            if (!$payment) {
+                return null;
+            }
+
+            if (PaymentRefund::where('order_id', $lockedOrder->id)->where('status', 'processed')->exists()) {
+                return null;
+            }
+
+            $lockKey = "order:{$lockedOrder->id}";
+            $existing = PaymentRefund::where('order_id', $lockedOrder->id)
+                ->lockForUpdate()
+                ->orderByDesc('id')
+                ->first();
+            $lockedByKey = PaymentRefund::where('active_lock_key', $lockKey)
+                ->lockForUpdate()
+                ->first();
+
+            $active = $lockedByKey ?? $existing;
+            $checkExistingRemote = false;
+
+            if ($active) {
+                if ($active->status === 'processed') {
+                    return null;
+                }
+                if ($active->status === 'pending' && !empty($active->razorpay_refund_id)) {
+                    return null;
+                }
+                if ($active->status === 'initiating' && $active->updated_at && $active->updated_at->gte(now()->subMinutes(2))) {
+                    return null;
+                }
+
+                $canReclaim = $active->status === 'failed_transient'
+                    || ($active->status === 'pending' && empty($active->razorpay_refund_id))
+                    || ($active->status === 'initiating' && (!$active->updated_at || $active->updated_at->lt(now()->subMinutes(2))));
+
+                if ($canReclaim) {
+                    $active->update([
+                        'active_lock_key' => $lockKey,
+                        'status' => 'initiating',
+                        'reason' => $reason ?: $active->reason,
+                    ]);
+                    $checkExistingRemote = true;
+                    $refundRow = $active;
+                } else {
+                    // Prior row was terminal 'failed' (with active_lock_key = null); create a new claim row cleanly.
+                    $refundRow = self::createRefundClaimRow($payment, $lockedOrder, $lockKey, $razorpayPaymentId, $reason);
+                    if (!$refundRow) {
+                        return null;
+                    }
+                }
+            } else {
+                $refundRow = self::createRefundClaimRow($payment, $lockedOrder, $lockKey, $razorpayPaymentId, $reason);
+                if (!$refundRow) {
+                    return null;
+                }
+            }
+
+            if ($lockedOrder->payment_status !== 'refunded') {
+                $lockedOrder->update(['payment_status' => 'refund_initiated']);
+            }
+
+            $refundAmount = (float) $lockedOrder->total_amount;
+
+            return [
+                'refund_row_id' => $refundRow->id,
+                'order_id' => $lockedOrder->id,
+                'payment_id' => $payment->id,
+                'order_number' => (string) $lockedOrder->order_number,
+                'razorpay_payment_id' => $razorpayPaymentId,
+                'payment_total_amount' => (float) $payment->amount,
+                'refund_amount' => $refundAmount,
+                'amount_paise' => (int) round($refundAmount * 100),
+                'reason' => $reason,
+                'check_existing' => $checkExistingRemote,
+            ];
+        });
+
+        if (!$claim) {
+            return;
+        }
+
+        // Phase 2: Perform Razorpay Refund lookup/creation outside DB locks
+        $key = (string) config('services.razorpay.key', '');
+        $secret = (string) config('services.razorpay.secret', '');
+        $razorpayPaymentId = $claim['razorpay_payment_id'];
+        $amountPaise = $claim['amount_paise'];
+
+        $refundStatus = 'failed_transient';
+        $razorpayRefundId = null;
+
+        if ($amountPaise < 100) {
+            $refundStatus = 'failed';
+        } elseif ($key !== '' && $secret !== '') {
+            $remoteLookupOk = true;
+
+            // Recovering from an interrupted/transient attempt: check paginated Razorpay refunds first so we NEVER create a duplicate refund
+            if ($claim['check_existing']) {
+                $lookup = self::fetchPaymentRefundsPaginated($key, $secret, $razorpayPaymentId, (int) $claim['order_id']);
+                if (!$lookup['ok']) {
+                    $remoteLookupOk = false;
+                } else {
+                    $matched = self::findMatchingExistingRazorpayRefund(
+                        $lookup['items'],
+                        $claim['order_number'],
+                        $amountPaise,
+                        $claim['payment_total_amount']
+                    );
+                    if ($matched) {
+                        $razorpayRefundId = (string) $matched['id'];
+                        $refundStatus = match ((string) ($matched['status'] ?? 'pending')) {
+                            'processed' => 'processed',
+                            'failed' => 'failed',
+                            default => 'pending',
+                        };
+                    }
+                }
+            }
+
+            if ($razorpayRefundId === null && $remoteLookupOk) {
+                try {
+                    $res = Http::withBasicAuth($key, $secret)
+                        ->timeout(15)
+                        ->post('https://api.razorpay.com/v1/payments/' . urlencode($razorpayPaymentId) . '/refund', [
+                            'amount' => $amountPaise,
+                            'receipt' => Str::limit('RFND-' . $claim['order_number'], 40, ''),
+                            'notes' => [
+                                'order_number' => $claim['order_number'],
+                                'order_id' => (string) $claim['order_id'],
+                                'reason' => $claim['reason'],
+                            ],
+                        ]);
+
+                    if ($res->successful() && $res->json('id')) {
+                        $razorpayRefundId = (string) $res->json('id');
+                        $apiRefundStatus = (string) ($res->json('status') ?? 'pending');
+                        $refundStatus = match ($apiRefundStatus) {
+                            'processed' => 'processed',
+                            'failed' => 'failed',
+                            default => 'pending',
+                        };
+                    } elseif ($res->status() >= 400 && $res->status() < 500) {
+                        $refundStatus = 'failed';
+                        Log::error('Razorpay refund initiation rejected (4xx)', [
+                            'order_id' => $claim['order_id'],
+                            'http_status' => $res->status(),
+                        ]);
+                    } else {
+                        $refundStatus = 'failed_transient';
+                        Log::error('Razorpay refund initiation transient error', [
+                            'order_id' => $claim['order_id'],
+                            'http_status' => $res->status(),
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    $refundStatus = 'failed_transient';
+                    Log::warning('Razorpay refund request exception', [
+                        'order_id' => $claim['order_id'],
+                        'error' => get_class($e),
+                    ]);
+                }
+            }
+        }
+
+        // Phase 3: Finalize Payment -> Order -> PaymentRefund cleanly under deterministic locks
+        DB::transaction(function () use ($claim, $refundStatus, $razorpayRefundId) {
+            $lockedPayment = Payment::whereKey($claim['payment_id'])->lockForUpdate()->first();
+            $lockedOrder = Order::whereKey($claim['order_id'])->lockForUpdate()->first();
+            $refundRow = PaymentRefund::whereKey($claim['refund_row_id'])->lockForUpdate()->first();
+
+            if ($refundRow) {
+                if ($refundRow->status === 'processed' && $refundStatus !== 'processed') {
+                    return;
+                }
+
+                $refundRow->update([
+                    'razorpay_refund_id' => $razorpayRefundId ?: $refundRow->razorpay_refund_id,
+                    'status' => $refundStatus,
+                    'active_lock_key' => $refundStatus === 'failed' ? null : "order:{$claim['order_id']}",
+                    'processed_at' => $refundStatus === 'processed' ? ($refundRow->processed_at ?? now()) : $refundRow->processed_at,
+                ]);
+            }
+
+            if ($lockedOrder && $lockedOrder->payment_status !== 'refunded') {
+                $lockedOrder->update([
+                    'payment_status' => match ($refundStatus) {
+                        'processed' => 'refunded',
+                        'failed' => 'refund_failed',
+                        default => 'refund_initiated',
+                    },
+                ]);
+            }
+
+            if ($refundStatus === 'processed' && $lockedPayment) {
+                PaymentController::syncParentPaymentRefundState($lockedPayment, $lockedOrder);
+            }
+        });
+    }
+
+    private static function createRefundClaimRow(
+        Payment $payment,
+        Order $order,
+        string $lockKey,
+        string $razorpayPaymentId,
+        string $reason
+    ): ?PaymentRefund {
+        try {
+            return PaymentRefund::create([
+                'payment_id' => $payment->id,
+                'order_id' => $order->id,
+                'active_lock_key' => $lockKey,
+                'razorpay_refund_id' => null,
+                'razorpay_payment_id' => $razorpayPaymentId,
+                'amount' => (float) $order->total_amount,
+                'status' => 'initiating',
+                'reason' => $reason,
+                'processed_at' => null,
+            ]);
+        } catch (QueryException) {
+            return null;
+        }
+    }
+
+    private static function fetchPaymentRefundsPaginated(
+        string $key,
+        string $secret,
+        string $razorpayPaymentId,
+        int $orderId
+    ): array {
+        $pageSize = 100;
+        $maxPages = 5;
+        $skip = 0;
+        $allItems = [];
+
+        for ($page = 0; $page < $maxPages; $page++) {
+            try {
+                $listRes = Http::withBasicAuth($key, $secret)
+                    ->timeout(15)
+                    ->get('https://api.razorpay.com/v1/payments/' . urlencode($razorpayPaymentId) . '/refunds', [
+                        'count' => $pageSize,
+                        'skip' => $skip,
+                    ]);
+            } catch (\Throwable $e) {
+                Log::warning('Razorpay existing refunds lookup exception during retry', [
+                    'order_id' => $orderId,
+                    'skip' => $skip,
+                    'error' => get_class($e),
+                ]);
+                return ['ok' => false, 'items' => []];
+            }
+
+            if (!$listRes->successful()) {
+                Log::warning('Razorpay existing refunds lookup did not succeed during retry', [
+                    'order_id' => $orderId,
+                    'skip' => $skip,
+                    'http_status' => $listRes->status(),
+                ]);
+                return ['ok' => false, 'items' => []];
+            }
+
+            $payload = $listRes->json();
+            $items = is_array($payload) ? ($payload['items'] ?? null) : null;
+            if (!is_array($items)) {
+                return ['ok' => false, 'items' => []];
+            }
+
+            $fetchedCount = count($items);
+            foreach ($items as $item) {
+                if (is_array($item)) {
+                    $allItems[] = $item;
+                }
+            }
+
+            if (array_key_exists('count', $payload) && is_numeric($payload['count']) && (int) $payload['count'] > $fetchedCount) {
+                return ['ok' => false, 'items' => []];
+            }
+
+            if (!empty($payload['has_more'])) {
+                if ($page === $maxPages - 1) {
+                    return ['ok' => false, 'items' => []];
+                }
+                $skip += max($fetchedCount, $pageSize);
+                continue;
+            }
+
+            if ($fetchedCount < $pageSize) {
+                return ['ok' => true, 'items' => $allItems];
+            }
+
+            if ($page === $maxPages - 1) {
+                return ['ok' => false, 'items' => []];
+            }
+
+            $skip += $fetchedCount;
+        }
+
+        return ['ok' => false, 'items' => []];
+    }
+
+    private static function findMatchingExistingRazorpayRefund(
+        mixed $items,
+        string $orderNumber,
+        int $amountPaise,
+        float $paymentTotalAmount
+    ): ?array {
+        if (!is_array($items)) {
+            return null;
+        }
+
+        foreach ($items as $item) {
+            if (!is_array($item) || empty($item['id'])) {
+                continue;
+            }
+            $noteOrderNumber = $item['notes']['order_number'] ?? null;
+            if (is_string($noteOrderNumber)
+                && $noteOrderNumber === $orderNumber
+                && isset($item['amount'])
+                && (int) $item['amount'] === $amountPaise
+                && !PaymentRefund::where('razorpay_refund_id', (string) $item['id'])->exists()
+            ) {
+                return $item;
+            }
+        }
+
+        // Fallback only when a single full-payment refund matches exact total amount and has no conflicting order_number
+        if ((int) round($paymentTotalAmount * 100) === $amountPaise) {
+            foreach ($items as $item) {
+                if (!is_array($item) || empty($item['id'])) {
+                    continue;
+                }
+                $noteOrderNumber = $item['notes']['order_number'] ?? null;
+                if ($noteOrderNumber !== null && $noteOrderNumber !== $orderNumber) {
+                    continue;
+                }
+                if (isset($item['amount'])
+                    && (int) $item['amount'] === $amountPaise
+                    && !PaymentRefund::where('razorpay_refund_id', (string) $item['id'])->exists()
+                ) {
+                    return $item;
+                }
+            }
+        }
+
+        return null;
     }
 }

@@ -175,10 +175,11 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Payment Method *</label>
-                        <select id="cart_payment_method" name="payment_method" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 outline-none focus:border-pink-500">
-                            <option value="online">Pay Online via Razorpay (UPI / Card / NetBanking)</option>
-                            <option value="cod">Cash on Delivery (COD)</option>
-                        </select>
+                        <input type="hidden" id="cart_payment_method" name="payment_method" value="online">
+                        <div class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-pink-200 bg-pink-50/60 font-bold text-[#7A003C] flex items-center justify-between">
+                            <span><i class="fa-solid fa-shield-halved mr-1.5 text-emerald-600"></i>Pay Online via Razorpay (UPI / Card / NetBanking)</span>
+                            <span class="text-[11px] font-extrabold text-emerald-700">100% Secure</span>
+                        </div>
                     </div>
 
                     <button id="cart-submit-btn" type="submit" class="w-full py-3.5 px-6 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white font-extrabold text-sm shadow transition">

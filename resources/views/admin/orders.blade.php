@@ -33,12 +33,11 @@
                             <form action="{{ route('admin.orders.update', $o) }}" method="POST" class="inline-flex items-center gap-2">
                                 @csrf
                                 @method('PUT')
-                                <select name="payment_status" class="px-2 py-1 rounded-lg border border-slate-300">
-                                    <option value="pending" @selected($o->payment_status === 'pending')>Pending</option>
-                                    <option value="paid" @selected($o->payment_status === 'paid')>Paid</option>
-                                </select>
+                                <span class="px-2 py-1 rounded-lg text-[11px] font-bold uppercase {{ $o->payment_status === 'paid' ? 'bg-emerald-100 text-emerald-800' : (in_array($o->payment_status, ['refunded', 'refund_initiated'], true) ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800') }}">
+                                    {{ str_replace('_', ' ', $o->payment_status) }}
+                                </span>
                                 <select name="order_status" class="px-2 py-1 rounded-lg border border-slate-300">
-                                    @foreach(['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] as $st)
+                                    @foreach(['pending', 'confirmed', 'dispatched', 'delivered', 'completed', 'cancelled'] as $st)
                                         <option value="{{ $st }}" @selected($o->order_status === $st)>{{ ucfirst($st) }}</option>
                                     @endforeach
                                 </select>

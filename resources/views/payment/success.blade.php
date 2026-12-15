@@ -9,19 +9,55 @@
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
 
+@php
+    $isFullRefund = $isFullRefund ?? false;
+    $isPartialRefund = $isPartialRefund ?? false;
+    $allRefundedCompleted = $isFullRefund && isset($orders) && $orders->every(fn ($o) => $o->payment_status === 'refunded');
+    $hasRefundFailed = isset($orders) && $orders->contains(fn ($o) => $o->payment_status === 'refund_failed');
+@endphp
 <div class="bg-white max-w-md w-full rounded-2xl shadow-xl p-8 text-center">
 
-    <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-5 text-5xl">
-        ✓
-    </div>
+    @if($isFullRefund)
+        <div class="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-5 text-5xl font-bold">
+            !
+        </div>
 
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">
-        Payment Successful!
-    </h1>
+        <h1 class="text-2xl font-bold text-gray-800 mb-2">
+            {{ $allRefundedCompleted ? 'Payment Captured — Automatic Refund Issued' : ($hasRefundFailed ? 'Order Cancelled — Refund Attention Needed' : 'Payment Captured — Automatic Refund Initiated') }}
+        </h1>
 
-    <p class="text-gray-500 mb-6">
-        Your payment has been completed successfully.
-    </p>
+        <p class="text-gray-600 text-sm mb-6">
+            {{ $allRefundedCompleted
+                ? 'Stock ran out or your reservation expired before capture, so your order was cancelled and a full refund has been issued.'
+                : ($hasRefundFailed
+                    ? 'Stock ran out or your reservation expired before capture, so your order was cancelled. Refund retry is pending — please contact support if not credited.'
+                    : 'Stock ran out or your reservation expired before capture, so your order was cancelled and an automatic refund has been initiated.') }}
+        </p>
+    @elseif($isPartialRefund)
+        <div class="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-5 text-5xl font-bold">
+            !
+        </div>
+
+        <h1 class="text-2xl font-bold text-gray-800 mb-2">
+            Payment Completed — Partial Refund Initiated
+        </h1>
+
+        <p class="text-gray-600 text-sm mb-6">
+            Available items in your cart were confirmed, while out-of-stock item(s) were automatically cancelled and queued for refund.
+        </p>
+    @else
+        <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-5 text-5xl">
+            ✓
+        </div>
+
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">
+            Payment Successful!
+        </h1>
+
+        <p class="text-gray-500 mb-6">
+            Your payment has been completed successfully.
+        </p>
+    @endif
 
     <div class="bg-gray-50 rounded-xl p-5 mb-6">
         <p class="text-sm text-gray-500">Amount Paid</p>
@@ -47,17 +83,32 @@
 
             <div class="flex justify-between">
                 <span class="text-gray-500">Status</span>
-                <span class="text-green-600 font-semibold">Paid</span>
+                @if($isFullRefund)
+                    <span class="text-amber-700 font-semibold">
+                        {{ $allRefundedCompleted ? 'Refunded' : ($hasRefundFailed ? 'Refund Pending Retry' : 'Refund Initiated') }}
+                    </span>
+                @elseif($isPartialRefund)
+                    <span class="text-amber-700 font-semibold">Partially Refunded</span>
+                @else
+                    <span class="text-green-600 font-semibold">Paid</span>
+                @endif
             </div>
         </div>
 
-        @if(isset($orders) && $orders->count() > 1)
+        @if(isset($orders) && ($orders->count() > 1 || $isFullRefund || $isPartialRefund))
             <div class="border-t mt-4 pt-3 text-left space-y-2">
-                <p class="text-xs font-bold uppercase text-gray-500">Items Purchased ({{ $orders->count() }})</p>
+                <p class="text-xs font-bold uppercase text-gray-500">Order Items ({{ $orders->count() }})</p>
                 @foreach($orders as $ord)
-                    <div class="flex justify-between text-xs text-gray-700">
-                        <span class="truncate pr-2">{{ $ord->product?->title }} (&times;{{ $ord->quantity }})</span>
-                        <span class="font-semibold shrink-0">&#8377;{{ number_format((float) $ord->total_amount, 2) }}</span>
+                    <div class="flex justify-between items-center text-xs text-gray-700 gap-2">
+                        <span class="truncate">{{ $ord->product?->title }} (&times;{{ $ord->quantity }})</span>
+                        <span class="shrink-0 flex items-center gap-1.5">
+                            <span class="font-semibold">&#8377;{{ number_format((float) $ord->total_amount, 2) }}</span>
+                            @if($ord->order_status === 'cancelled' || in_array($ord->payment_status, ['refund_initiated', 'refunded', 'refund_failed'], true))
+                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold uppercase text-[10px]">
+                                    {{ str_replace('_', ' ', $ord->payment_status) }}
+                                </span>
+                            @endif
+                        </span>
                     </div>
                 @endforeach
             </div>
@@ -65,7 +116,7 @@
     </div>
 
     <p class="text-gray-500 text-sm mb-6">
-        Thank you for your order!
+        {{ $isFullRefund ? 'Check My Orders for refund status updates.' : 'Thank you for your order!' }}
     </p>
 
     <a href="{{ url('/') }}"

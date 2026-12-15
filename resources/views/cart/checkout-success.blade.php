@@ -35,7 +35,7 @@
         </div>
 
         <div class="p-4 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between text-sm">
-            <span class="font-bold text-[#7A003C]">Grand Total ({{ strtoupper($orders->first()->payment_method ?? 'COD') }})</span>
+            <span class="font-bold text-[#7A003C]">Grand Total ({{ strtoupper($orders->first()->payment_method ?? 'RAZORPAY') }})</span>
             <strong class="text-lg text-[#7A003C]">&#8377;{{ number_format((float) $orders->sum('total_amount'), 2) }}</strong>
         </div>
 

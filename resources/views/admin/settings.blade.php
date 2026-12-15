@@ -22,7 +22,7 @@
 
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
             <h3 class="font-bold text-slate-900 text-sm">Payment Gateway Configuration</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Gateway Mode</label>
                     <select name="payment_mode" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
@@ -30,13 +30,13 @@
                         <option value="razorpay" @selected(($settings['payment_mode'] ?? 'demo') === 'razorpay')>Razorpay Live / Test API</option>
                     </select>
                 </div>
-                <div>
-                    <label class="font-bold text-slate-700 block mb-1">Razorpay Key ID</label>
-                    <input type="text" name="razorpay_key" value="{{ $settings['razorpay_key'] ?? '' }}" placeholder="rzp_test_..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
-                </div>
-                <div>
-                    <label class="font-bold text-slate-700 block mb-1">Razorpay Secret</label>
-                    <input type="password" name="razorpay_secret" value="{{ $settings['razorpay_secret'] ?? '' }}" placeholder="Secret" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <div class="p-3 rounded-xl border border-slate-200 bg-white flex flex-col justify-center">
+                    <span class="font-bold text-slate-700 block mb-0.5">Razorpay API &amp; Webhook Secrets</span>
+                    <span class="text-[11px] {{ config('services.razorpay.key') && config('services.razorpay.secret') ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold' }}">
+                        {{ config('services.razorpay.key') && config('services.razorpay.secret')
+                            ? 'Configured securely via server .env (RAZORPAY_KEY, RAZORPAY_SECRET, RAZORPAY_WEBHOOK_SECRET)'
+                            : 'Managed strictly in server .env (never stored in database)' }}
+                    </span>
                 </div>
             </div>
         </div>

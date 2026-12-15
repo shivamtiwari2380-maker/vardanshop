@@ -152,20 +152,22 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::put('/settings', [AdminController::class, 'updateSettings'])->name('settings.update');
 });
 
-// Razorpay Payment Flow (Auth + CSRF)
+// Razorpay Payment Flow (Auth + CSRF + Rate Limiting)
 Route::middleware(['auth'])->group(function () {
     Route::post('/payment/create-cart-order', [PaymentController::class, 'createCartOrder'])
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:10,1')
         ->name('payment.createCartOrder');
     Route::post('/payment/create-order/{product:slug}', [PaymentController::class, 'createOrder'])
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:10,1')
         ->name('payment.createOrder');
     Route::post('/payment/verify', [PaymentController::class, 'verify'])
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:15,1')
         ->name('payment.verify');
     Route::post('/payment/pending', [PaymentController::class, 'markPending'])
+        ->middleware('throttle:15,1')
         ->name('payment.markPending');
     Route::post('/payment/failed', [PaymentController::class, 'markFailed'])
+        ->middleware('throttle:15,1')
         ->name('payment.markFailed');
 
     Route::get('/payment/success', [PaymentController::class, 'success'])->name('payment.success');
@@ -173,8 +175,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/payment/failed', [PaymentController::class, 'failed'])->name('payment.failed');
 });
 
-// Razorpay Webhook (HMAC verified, CSRF-exempt)
-Route::post('/razorpay/webhook', [PaymentController::class, 'webhook'])->name('razorpay.webhook');
+// Razorpay Webhook (HMAC verified, CSRF-exempt, Rate Limited)
+Route::post('/razorpay/webhook', [PaymentController::class, 'webhook'])
+    ->middleware('throttle:60,1')
+    ->name('razorpay.webhook');
 
 
 

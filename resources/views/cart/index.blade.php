@@ -100,7 +100,7 @@
                    class="block w-full text-center py-3.5 px-4 rounded-xl bg-[#7A003C] hover:bg-pink-500 text-white font-extrabold text-sm shadow transition">
                     <i class="fa-solid fa-bag-shopping mr-1.5"></i>
                     Place Order </a>
-                <p class="text-[11px] text-center text-slate-500">Buy all cart items together with one combined payment or COD.</p>
+                <p class="text-[11px] text-center text-slate-500">Buy all cart items together with one secure Razorpay payment.</p>
             </div>
         </div>
     @endif

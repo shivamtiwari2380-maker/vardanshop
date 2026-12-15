@@ -13,8 +13,10 @@ use App\Models\SiteSetting;
 use App\Models\Subcategory;
 use App\Models\User;
 use App\Support\PublicImageUploader;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -585,19 +587,9 @@ class AdminController extends Controller
         return view('admin.orders', compact('orders', 'seo'));
     }
 
-    public function updateOrderStatus(Request $request, Order $order): RedirectResponse
+    public function updateOrderStatus(Request $request, Order $order): RedirectResponse|JsonResponse
     {
-        $data = $request->validate([
-            'order_status' => ['required', 'in:pending,confirmed,dispatched,delivered,completed,cancelled'],
-            'payment_status' => ['required', 'in:pending,paid'],
-        ]);
-
-        if (in_array($data['order_status'], ['delivered', 'completed'], true) && !$order->delivered_at) {
-            $data['delivered_at'] = now();
-        }
-
-        $order->update($data);
-        return back()->with('success', "Order {$order->order_number} updated.");
+        return BuyController::applyValidatedOrderStatusTransition($request, $order, 'Cancelled by admin');
     }
 
     // --- Site & Payment Settings ---
@@ -615,8 +607,6 @@ class AdminController extends Controller
             'site_tagline' => ['required', 'string', 'max:200'],
             'default_unlock_price' => ['required', 'numeric', 'min:1', 'max:50000'],
             'payment_mode' => ['required', 'in:demo,razorpay'],
-            'razorpay_key' => ['nullable', 'string', 'max:150'],
-            'razorpay_secret' => ['nullable', 'string', 'max:150'],
             'auto_approve_listings' => ['required', 'in:0,1'],
             'default_meta_title' => ['required', 'string', 'max:160'],
             'default_meta_description' => ['required', 'string', 'max:300'],
@@ -627,7 +617,7 @@ class AdminController extends Controller
 
         foreach ($data as $key => $value) {
             $group = match (true) {
-                in_array($key, ['default_unlock_price', 'payment_mode', 'razorpay_key', 'razorpay_secret'], true) => 'payment',
+                in_array($key, ['default_unlock_price', 'payment_mode'], true) => 'payment',
                 str_starts_with($key, 'default_meta_') => 'seo',
                 $key === 'auto_approve_listings' => 'moderation',
                 default => 'general',

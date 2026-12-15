@@ -55,12 +55,14 @@ class AuthController extends Controller
             ->first();
 
         if (!$user) {
+            RateLimiter::hit($throttleKey, 60);
             return redirect()
                 ->route('register')
                 ->with('error', 'Account not found in our database. Please register as a new user.');
         }
 
         if (!$user->is_active || ($user->role === 'seller' && $user->seller_status !== 'approved' && $user->seller_status !== null)) {
+            RateLimiter::hit($throttleKey, 60);
             $msg = match ($user->seller_status) {
                 'pending' => 'Your seller account request is pending Super Admin approval. You will receive an email confirmation once approved.',
                 'rejected' => 'Your seller account request was rejected by Super Admin.',
